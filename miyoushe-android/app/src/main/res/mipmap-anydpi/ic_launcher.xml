@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 旧版（API < 26）完整图标：天蓝底 + 白色 mi -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#4FC3F7"
+        android:pathData="M0,0 h108 v108 h-108 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M26,68 L26,46 Q26,36 35,36 Q41.5,36 44,41 Q46.5,36 53,36 Q62,36 62,46 L62,68 L53.5,68 L53.5,47 Q53.5,44 51,44 Q48.5,44 48.5,47 L48.5,68 L40,68 L40,47 Q40,44 37.5,44 Q35,44 35,47 L35,68 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M66,68 L66,45 L74.5,45 L74.5,68 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M66,34 a4.25,4.25 0 1,0 8.5,0 a4.25,4.25 0 1,0 -8.5,0 Z" />
+</vector>

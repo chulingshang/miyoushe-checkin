@@ -1,0 +1,311 @@
+package com.example.miyoushecheckin.core
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Response
+import org.json.JSONObject
+import java.net.URLDecoder
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+/**
+ * 米游社接口客户端。
+ *
+ * Cookie 收集用 NetworkInterceptor 直接读原始 `Set-Cookie` 头：
+ * 1. 能看到重定向中间跳转的响应（凭据可能在那里）
+ * 2. 不经过 OkHttp 的 Cookie.parse，值里有特殊字符也不会被丢弃
+ */
+class MysClient {
+
+    private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+
+    /** 当前会话的 cookie（发送用，格式 name1=v1; name2=v2）。 */
+    @Volatile
+    var cookies: String = ""
+
+    /** 最近一次请求的原始响应（诊断用）。 */
+    @Volatile
+    var lastRaw: String = ""
+
+    /** 收集到的 cookie。 */
+    private val jar = ConcurrentHashMap<String, String>()
+
+    /** 从响应里收集原始 Set-Cookie。 */
+    private fun collectCookies(resp: Response) {
+        var changed = false
+        for (sc in resp.headers("Set-Cookie")) {
+            val pair = sc.substringBefore(';').trim()
+            if (pair.isEmpty()) continue
+            val name = pair.substringBefore('=').trim()
+            val value = pair.substringAfter('=', "").trim()
+            if (name.isEmpty() || value.isEmpty()) continue
+            if (name == "aliyungf_tc" || name == "uni_web_token") continue
+            jar[name] = decode(value)
+            changed = true
+        }
+        if (changed) syncCookies()
+    }
+
+    private fun syncCookies() {
+        if (jar.isEmpty()) return
+        // 只镜像 **ID**，绝不镜像 token：
+        //   v1 token（cookie_token/ltoken）用 ltuid/account_id 配对
+        //   v2 token（*_v2）用 ltmid_v2/account_mid_v2 配对
+        // 把 v2 的 token 值填进 v1 名字会被服务端按 v1 格式解析而判为无效（-100）。
+        jar["account_id_v2"]?.let { jar.putIfAbsent("account_id", it) }
+        jar["ltuid_v2"]?.let { jar.putIfAbsent("ltuid", it) }
+        jar["account_mid_v2"]?.let { jar.putIfAbsent("mid", it) }
+        jar["ltmid_v2"]?.let { jar.putIfAbsent("stmid", it) }
+        cookies = jar.entries.joinToString("; ") { "${it.key}=${it.value}" }
+    }
+
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        // 网络拦截器：每一跳（含重定向）的响应都能看到
+        .addNetworkInterceptor { chain ->
+            val resp = chain.proceed(chain.request())
+            collectCookies(resp)
+            resp
+        }
+        .build()
+
+    /**
+     * 通用请求头。
+     * @param passport passport 接口（扫码登录）需要 app_id / verify_key，
+     *                 签到等业务接口**不能带**，否则会走另一套鉴权导致 -100。
+     */
+    private fun headers(
+        deviceId: String,
+        referer: String,
+        signgame: String? = null,
+        passport: Boolean = false,
+    ): Map<String, String> {
+        val m = HashMap<String, String>()
+        m["User-Agent"] = UA
+        m["Accept"] = "application/json, text/plain, */*"
+        m["Accept-Language"] = "zh-CN,zh;q=0.9,en;q=0.8"
+        m["Origin"] = referer.trimEnd('/')
+        m["Referer"] = referer
+        m["X-Requested-With"] = "com.mihoyo.hyperion"
+        m["x-rpc-app_version"] = DsSigner.APP_VERSION
+        if (passport) {
+            m["x-rpc-app_id"] = DsSigner.APP_ID
+            m["x-rpc-verify_key"] = DsSigner.APP_ID
+        }
+        // passport 用 client_type=4，业务接口（签到）用 5
+        m["x-rpc-client_type"] = if (passport) "4" else DsSigner.CLIENT_TYPE
+        m["x-rpc-platform"] = "android"
+        m["x-rpc-device_id"] = deviceId
+        m["x-rpc-device_name"] = "Xiaomi 22011211C"
+        m["x-rpc-device_model"] = "22011211C"
+        m["x-rpc-sys_version"] = "13"
+        m["x-rpc-channel"] = "miyousheluodi"
+        m["DS"] = DsSigner.ds1()
+        if (signgame != null) m["x-rpc-signgame"] = signgame
+        if (cookies.isNotEmpty()) m["Cookie"] = cookies
+        return m
+    }
+
+    fun get(
+        url: String,
+        deviceId: String,
+        referer: String,
+        signgame: String? = null,
+        passport: Boolean = false,
+    ): JSONObject {
+        val req = Request.Builder()
+            .url(url)
+            .get()
+            .apply { headers(deviceId, referer, signgame, passport).forEach { (k, v) -> header(k, v) } }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: "{}"
+            lastRaw = body
+            return JSONObject(body)
+        }
+    }
+
+    fun post(
+        url: String,
+        deviceId: String,
+        referer: String,
+        body: JSONObject,
+        signgame: String? = null,
+        passport: Boolean = false,
+    ): JSONObject {
+        val req = Request.Builder()
+            .url(url)
+            .post(body.toString().toRequestBody(jsonMedia))
+            .apply { headers(deviceId, referer, signgame, passport).forEach { (k, v) -> header(k, v) } }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            collectCookies(resp)
+            val bodyStr = resp.body?.string() ?: "{}"
+            lastRaw = bodyStr
+            return JSONObject(bodyStr)
+        }
+    }
+
+    private fun decode(value: String): String =
+        if (value.contains("%")) {
+            try { URLDecoder.decode(value, "UTF-8") } catch (e: Exception) { value }
+        } else value
+
+    /** 发送登录验证码到手机号。 */
+    fun sendPhoneCode(deviceId: String, phone: String): JSONObject {
+        val body = JSONObject()
+            .put("area_code", RsaSigner.encrypt("+86"))
+            .put("mobile", RsaSigner.encrypt(phone))
+        return post(
+            "$PASSPORT_MOBILE/account/ma-cn-verifier/verifier/createLoginCaptcha",
+            deviceId, REFERER_PASSPORT, body, passport = true,
+        )
+    }
+
+    /** 用短信验证码登录，返回原始响应。 */
+    fun loginByPhoneCode(deviceId: String, phone: String, code: String): JSONObject {
+        val body = JSONObject()
+            .put("area_code", RsaSigner.encrypt("+86"))
+            .put("mobile", RsaSigner.encrypt(phone))
+            .put("action_type", "login_by_mobile_captcha")
+            .put("captcha", code)
+        return post(
+            "$PASSPORT_MOBILE/account/ma-cn-passport/app/loginByMobileCaptcha",
+            deviceId, REFERER_PASSPORT, body, passport = true,
+        )
+    }
+
+    /** 完整手机号登录：验证码 → stoken → cookie_token。 */
+    fun completePhoneLogin(deviceId: String, phone: String, code: String): JSONObject {
+        val login = loginByPhoneCode(deviceId, phone, code)
+        if (login.optInt("retcode") != 0) {
+            return JSONObject()
+                .put("retcode", login.optInt("retcode"))
+                .put("message", "验证码校验失败：${login.optString("message")}")
+                .put("step", 1)
+        }
+
+        val data = login.optJSONObject("data")
+        val stoken = data?.optJSONObject("token")?.optString("token") ?: ""
+        val mid = data?.optJSONObject("user_info")?.optString("mid") ?: ""
+        val aid = data?.optJSONObject("user_info")?.optString("aid") ?: ""
+
+        if (stoken.isEmpty() || mid.isEmpty()) {
+            return JSONObject().put("retcode", -1)
+                .put("message", "登录成功但未返回 token").put("step", 2)
+        }
+
+        if (jar.containsKey("cookie_token") || jar.containsKey("cookie_token_v2")) {
+            jar["mid"] = mid
+            syncCookies()
+            return JSONObject().put("retcode", 0).put("message", "OK").put("uid", aid.ifBlank { mid })
+        }
+
+        jar["mid"] = mid
+        jar["stoken"] = stoken
+        syncCookies()
+        val info = get("$TAKUMI/auth/api/getCookieAccountInfoBySToken", deviceId, REFERER_APP)
+        val cookieToken = info.optJSONObject("data")?.optString("cookie_token") ?: ""
+        val uid = info.optJSONObject("data")?.optString("uid") ?: aid
+
+        if (info.optInt("retcode") != 0 || cookieToken.isEmpty()) {
+            if (stoken.isNotEmpty() && mid.isNotEmpty()) {
+                jar["account_mid_v2"] = mid
+                jar["mid"] = mid
+                if (uid.isNotBlank()) {
+                    jar["account_id_v2"] = uid
+                    jar["account_id"] = uid
+                }
+                jar["stoken"] = stoken
+                syncCookies()
+                return JSONObject().put("retcode", 0).put("message", "OK（仅 stoken）")
+                    .put("uid", uid.ifBlank { mid }).put("degraded", true)
+            }
+            return JSONObject().put("retcode", info.optInt("retcode"))
+                .put("message", "换取 cookie_token 失败：${info.optString("message")}").put("step", 3)
+        }
+
+        jar["account_mid_v2"] = mid
+        jar["mid"] = mid
+        jar["account_id_v2"] = uid
+        jar["account_id"] = uid
+        jar["cookie_token_v2"] = cookieToken
+        jar["cookie_token"] = cookieToken
+        jar["stoken"] = stoken
+        syncCookies()
+        return JSONObject().put("retcode", 0).put("message", "OK").put("uid", uid)
+    }
+
+    /** 直接设置整串 Cookie（手动粘贴用）。 */
+    fun setRawCookies(raw: String) {
+        jar.clear()
+        val cleaned = raw.trim().replace("\n", "").replace("\r", "")
+        for (part in cleaned.split(";")) {
+            val p = part.trim()
+            if (p.isEmpty()) continue
+            val name = p.substringBefore("=").trim()
+            val value = p.substringAfter("=", "").trim()
+            if (name.isEmpty() || value.isEmpty()) continue
+            if (name == "aliyungf_tc" || name == "uni_web_token") continue
+            jar[name] = decode(value)
+        }
+        syncCookies()
+    }
+
+    /**
+     * 从存档字符串加载 cookie，并顺手清掉历史版本留下的错误镜像。
+     *
+     * 旧版本把 `cookie_token_v2` / `ltoken_v2` 的值复制到了 v1 名字上，
+     * v1 名字里带着 `v2_` 前缀的 token 会被服务端按 v1 格式解析而判为无效，
+     * 导致签到恒返回 -100。这里直接剔除这类条目。
+     */
+    fun loadCookies(raw: String) {
+        setRawCookies(raw)
+        var changed = false
+        for (v1 in listOf("cookie_token", "ltoken")) {
+            val v = jar[v1]
+            if (v != null && v.startsWith("v2_")) {
+                jar.remove(v1)
+                changed = true
+            }
+        }
+        if (changed) syncCookies()
+    }
+
+    fun clearCookies() {
+        jar.clear()
+        cookies = ""
+    }
+
+    /** 当前已收集的 cookie 名（诊断用）。 */
+    fun cookieNames(): List<String> = jar.keys.toList()
+
+    /** 当前 cookie 是否包含登录凭据。 */
+    fun hasLoginCookie(): Boolean =
+        jar.containsKey("cookie_token") || jar.containsKey("cookie_token_v2") ||
+            jar.containsKey("ltoken") || jar.containsKey("ltoken_v2")
+
+    companion object {
+        val UA = "Mozilla/5.0 (Linux; Android 12; Unspecified Device) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Version/4.0 Chrome/103.0.5060.129 Mobile Safari/537.36 " +
+            "miHoYoBBS/${DsSigner.APP_VERSION}"
+
+        val REFERER_PASSPORT = "https://user.mihoyo.com/"
+        val REFERER_APP = "https://app.mihoyo.com"
+        val REFERER_ACT = "https://act.mihoyo.com/"
+
+        val TAKUMI = "https://api-takumi.mihoyo.com"
+        val NAP = "https://act-nap-api.mihoyo.com"
+
+        val PASSPORT = "https://passport-api.miyoushe.com"
+        val PASSPORT_MOBILE = "https://passport-api.mihoyo.com"
+
+        fun newDeviceId(): String = UUID.randomUUID().toString()
+    }
+}

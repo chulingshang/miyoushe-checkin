@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="app">
+<title>首页 · 米游社签到</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .page { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: calc(var(--tab-h) + var(--home-bar) + 18px); }
+
+  /* 账号切换 */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-1); }
+  .accounts { display: flex; align-items: center; gap: var(--space-2); }
+  .acc { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 4px 10px 4px 4px; font-weight: 700; color: var(--muted); font-size: var(--fs-meta); }
+  .acc .avatar { width: 34px; height: 34px; }
+  .acc.on { background: var(--surface); color: var(--text); border: var(--stroke-w); border-color: var(--primary); }
+  .acc.add { width: 44px; justify-content: center; padding: 0; border: var(--stroke-w); border-color: var(--line-2); color: var(--primary); }
+  .acc.add .ico { width: 18px; height: 18px; }
+  .round-btn { position: relative; flex: 0 0 44px; height: 44px; display: grid; place-items: center; background: var(--surface); border: var(--stroke-w); border-color: var(--line-2); color: var(--text-2); }
+  .round-btn .dot { position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; background: var(--accent); }
+
+  /* 主卡 */
+  .hero { position: relative; margin-top: var(--space-4); padding: var(--space-4) 126px var(--space-4) var(--space-4); background: var(--primary); color: var(--on); box-shadow: 6px 6px 0 var(--primary-deep); overflow: hidden; }
+  .hero .kind { font-family: var(--font-mono); font-size: var(--fs-micro); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+  .hero h1 { font-family: var(--font-display); font-style: italic; font-weight: var(--w-black); font-size: var(--fs-h1); line-height: 1.05; margin-top: 2px; letter-spacing: -.01em; }
+  .hero .sub { margin-top: 4px; font-size: var(--fs-meta); font-weight: 700; }
+  .hero-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: var(--space-3); }
+  .hero .chip { background: #0A0A0C; color: var(--primary); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  .hero-bang { position: absolute; right: -6px; bottom: -8px; width: 126px; height: 126px; }
+
+  /* 游戏签到（紧凑） */
+  .task-card { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-top: 8px; padding: 8px var(--space-3) 4px; }
+  .task-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-1) var(--space-2) var(--space-2); }
+  .task-head h2 { font-size: var(--fs-h3); }
+  .tasks { flex: 1; min-height: 0; display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+  .task { flex: 1; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-1) 0 var(--space-2); }
+  .task + .task { border-top: 1px dashed var(--line-2); }
+  .task .tile { width: 38px; height: 38px; }
+  .task .tile .ico { width: 20px; height: 20px; }
+  .task-txt { flex: 1; min-width: 0; line-height: 1.3; }
+  .task-txt b { display: block; font-weight: 700; font-size: var(--fs-body); }
+  .task-txt .meta { font-size: var(--fs-micro); display: block; margin-top: 1px; }
+  .task .state { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 2px 8px; font-family: var(--font-mono); font-size: var(--fs-micro); font-weight: 800; letter-spacing: .04em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+  .state.ok { background: var(--lime); color: var(--on); }
+  .state.wait { background: var(--surface-3); color: var(--text-2); }
+  .task.pending .tile { opacity: .55; }
+  .task.pending .task-txt b { color: var(--text-2); }
+
+  /* 手动签到按钮 */
+  .manual { margin-top: var(--space-4); }
+  .manual-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 14px 16px;
+    background: var(--primary);
+    color: var(--on);
+    border: 0;
+    clip-path: polygon(0 0, 100% 0, 97% 100%, 3% 100%);
+    box-shadow: 5px 5px 0 var(--primary-deep);
+    transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+    cursor: pointer;
+  }
+  .manual-btn:active { transform: translate(5px, 5px); box-shadow: none; }
+  .manual-btn .ico { flex: 0 0 auto; width: 26px; height: 26px; }
+  .manual-txt { flex: 1; min-width: 0; text-align: left; line-height: 1.25; }
+  .manual-txt b {
+    display: block;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: var(--w-black);
+    font-size: var(--fs-h3);
+    letter-spacing: .04em;
+  }
+  .manual-txt em {
+    display: block;
+    margin-top: 2px;
+    font-style: normal;
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    opacity: .75;
+  }
+  .manual-btn .arrow { flex: 0 0 auto; width: 20px; height: 20px; }
+
+  /* 每日签到时间 */
+  .time-card { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); }
+  .time-head { display: flex; align-items: center; justify-content: space-between; }
+  .time-head h2 { font-size: var(--fs-h3); }
+  .time-row { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+  .time-big { flex: 0 0 auto; font-family: var(--font-display); font-style: italic; font-size: var(--fs-num); font-weight: var(--w-black); letter-spacing: -.02em; color: var(--primary); font-variant-numeric: tabular-nums; line-height: 1; }
+  .time-txt { flex: 1; min-width: 0; line-height: 1.35; }
+  .time-txt b { display: block; font-size: var(--fs-meta); font-weight: 700; }
+  .time-txt .meta { font-size: var(--fs-micro); }
+  .time-edit { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-4); background: var(--primary); color: var(--on); font-family: var(--font-display); font-style: italic; font-weight: var(--w-black); font-size: var(--fs-meta); letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
+
+  /* 页脚口号 */
+  .slogan { margin-top: var(--space-6); text-align: center; font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: .22em; color: var(--muted); }
+  .slogan::before, .slogan::after { content: ""; display: inline-block; width: 18px; height: 1px; background: var(--line-2); vertical-align: middle; margin: 0 8px; }
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="bang-eous" viewBox="0 0 100 100">
+    <path d="M31 38 L24 12 Q22.5 6.5 28 6 L35 8 Q38.5 9 37.5 13 L37 38 Z" fill="#3A3A42"/>
+    <path d="M69 38 L76 12 Q77.5 6.5 72 6 L65 8 Q61.5 9 62.5 13 L63 38 Z" fill="#3A3A42"/>
+    <path d="M31.5 33 L27 14 L33 15 L33 33 Z" fill="#E8722C"/>
+    <path d="M68.5 33 L73 14 L67 15 L67 33 Z" fill="#E8722C"/>
+    <path d="M26.5 20.5h6M29.5 17.5v6" stroke="#F2EFE6" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M73.5 20.5h-6M70.5 17.5v6" stroke="#F2EFE6" stroke-width="1.5" stroke-linecap="round"/>
+    <ellipse cx="38" cy="88" rx="9.5" ry="6" fill="#F2EFE6"/>
+    <ellipse cx="62" cy="88" rx="9.5" ry="6" fill="#F2EFE6"/>
+    <path d="M27 60 Q27 55 32 55h36q5 0 5 5v21q0 6-6 6H33q-6 0-6-6Z" fill="#3A3A42"/>
+    <path d="M50 62v18" stroke="#4E4E58" stroke-width="1.6" stroke-dasharray="2 2.5"/>
+    <path d="M27 64q-7 3-7 11 0 5 4 5" fill="none" stroke="#3A3A42" stroke-width="8" stroke-linecap="round"/>
+    <path d="M73 64q7 3 7 11 0 5-4 5" fill="none" stroke="#3A3A42" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="50" cy="42" rx="30" ry="26.5" fill="#F2EFE6"/>
+    <ellipse cx="50" cy="42" rx="25.5" ry="22" fill="none" stroke="#C9C4B8" stroke-width="1.1" stroke-dasharray="2 3"/>
+    <ellipse cx="50" cy="44.5" rx="23" ry="20" fill="#3A3A42"/>
+    <path d="M36 42.5q5.5 6.5 11 0" fill="none" stroke="#F5E800" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="62.5" cy="42" r="5" fill="none" stroke="#F5E800" stroke-width="3.2"/>
+    <path d="M27 53h46L50 76Z" fill="#E8722C"/>
+    <path d="M73 53q9-2 13 4-6 1.5-8.5 6-4-4.5-4.5-10Z" fill="#E8722C"/>
+    <ellipse cx="43.5" cy="62.5" rx="3.6" ry="5.2" fill="none" stroke="#F2EFE6" stroke-width="1.8"/>
+    <path d="M55 57.5v10M55 57.5l-2.4 2.2" fill="none" stroke="#F2EFE6" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+
+  <symbol id="g-genshin" viewBox="0 0 24 24"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z"/><circle cx="12" cy="11" r="2.2" fill="#0A0A0C"/></symbol>
+  <symbol id="g-starrail" viewBox="0 0 24 24"><path d="M4 17.5 12 4l3 5.2-3.2 5.6L15 20z"/><path d="M20 6.5 16 13l2.5 4.3"/></symbol>
+  <symbol id="g-zzz" viewBox="0 0 24 24"><path d="M5 5h14l-9.5 14H19"/></symbol>
+  <symbol id="g-honkai" viewBox="0 0 24 24"><path d="M12 3.5 20 19H4z"/><path d="M12 9v5"/></symbol>
+
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2 12 4.5l8 6.7v7.8h-5v-5.2h-6v5.2H4z"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M6 4.5h10.5A1.5 1.5 0 0 1 18 6v13.5H7.5A2.5 2.5 0 0 1 5 17V5.5a1 1 0 0 1 1-1z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18"/><path d="M9 8.5h5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4h-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></symbol>
+</svg>
+
+<header class="status" aria-hidden="true">
+  <span class="status-time">9:41</span>
+  <span class="status-icons">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4"/><rect x="5" y="5.5" width="3" height="6.5"/><rect x="10" y="3" width="3" height="9"/><rect x="15" y="0" width="3" height="12"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M1.5 4.3a9.5 9.5 0 0 1 13 0"/><path d="M4 7.1a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1.3" fill="currentColor" stroke="none"/></svg>
+    <svg width="27" height="12" viewBox="0 0 27 12"><rect x=".5" y=".5" width="23" height="11" rx="2" fill="none" stroke="currentColor" stroke-opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="1" fill="currentColor"/><path d="M25 4v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2z" fill="currentColor" fill-opacity=".4"/></svg>
+  </span>
+</header>
+
+<main class="page">
+  <div class="topbar">
+    <div class="accounts">
+      <a class="acc on" href="home.html"><span class="avatar yellow"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#bang-eous"/></svg></span>初凌觞</a>
+      <span class="acc"><span class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#bang-eous"/></svg></span>小号</span>
+      <a class="acc add" href="login.html" aria-label="添加米游社账号"><svg class="ico"><use href="#i-plus"/></svg></a>
+    </div>
+    <span class="round-btn" role="button" aria-label="刷新签到状态"><svg class="ico"><use href="#i-refresh"/></svg></span>
+  </div>
+
+  <section class="hero">
+    <p class="kind">Miyoushe · Check-in</p>
+    <h1>今日签到</h1>
+    <p class="sub">3 / 4 个游戏已完成</p>
+    <div class="hero-chips"><span class="chip">原神</span><span class="chip">星铁</span><span class="chip">绝区零</span></div>
+    <svg class="hero-bang" viewBox="0 0 100 100" role="img" aria-label="邦布">
+      <path d="M82 16l2.2 5 5 2.2-5 2.2L82 30l-2.2-5-5-2.2 5-2.2z" fill="#0A0A0C"/>
+      <use href="#bang-eous" x="6" y="16" width="88" height="88"/>
+    </svg>
+  </section>
+
+  <section class="card task-card" aria-label="游戏签到">
+    <div class="task-head">
+      <h2 class="head">游戏签到</h2>
+      <span class="chip ghost">3 / 4</span>
+    </div>
+    <ul class="tasks">
+      <li class="task">
+        <span class="tile yellow"><svg class="ico fill"><use href="#g-genshin"/></svg></span>
+        <div class="task-txt"><b>原神</b><span class="meta">初凌觞 · 500465033 · 24 天</span></div>
+        <span class="state ok">已签到</span>
+      </li>
+      <li class="task">
+        <span class="tile violet"><svg class="ico fill"><use href="#g-starrail"/></svg></span>
+        <div class="task-txt"><b>崩坏：星穹铁道</b><span class="meta">初凌觞 · 104381980 · 1 天</span></div>
+        <span class="state ok">已签到</span>
+      </li>
+      <li class="task">
+        <span class="tile cyan"><svg class="ico"><use href="#g-zzz"/></svg></span>
+        <div class="task-txt"><b>绝区零</b><span class="meta">初凌觞 · 20350463 · 1 天</span></div>
+        <span class="state ok">已签到</span>
+      </li>
+      <li class="task pending">
+        <span class="tile"><svg class="ico"><use href="#g-honkai"/></svg></span>
+        <div class="task-txt"><b>崩坏3</b><span class="meta">未绑定角色</span></div>
+        <span class="state wait">待签到</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="manual">
+    <button class="manual-btn">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5,12.5 L9.7,16.7 L18.5,7.7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/></svg>
+      <span class="manual-txt">
+        <b>手动签到</b>
+        <em>立即为全部游戏签到一次</em>
+      </span>
+      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5,6 l6,6 l-6,6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"/></svg>
+    </button>
+  </section>
+
+  <section class="card time-card" aria-label="每日签到时间">
+    <div class="time-head">
+      <h2 class="head">每日签到时间</h2>
+      <span class="chip yellow">已开启</span>
+    </div>
+    <div class="time-row">
+      <span class="time-big">00:05</span>
+      <div class="time-txt">
+        <b>每天自动签到</b>
+        <span class="meta">全部账号 · 4 个游戏</span>
+      </div>
+      <span class="time-edit" role="button">修改</span>
+    </div>
+  </section>
+
+  <p class="slogan">技术宅拯救世界</p>
+</main>
+
+<nav class="tabbar" aria-label="主导航" style="grid-template-columns: repeat(2, 1fr);">
+  <a class="tab is-on" href="home.html" aria-current="page"><span class="tab-ico"><svg class="ico"><use href="#i-home"/></svg></span>首页</a>
+  <a class="tab" href="logs.html"><span class="tab-ico"><svg class="ico"><use href="#i-log"/></svg></span>日志</a>
+</nav>
+</body>
+</html>

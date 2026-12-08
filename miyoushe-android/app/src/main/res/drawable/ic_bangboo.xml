@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- 耳朵 -->
+    <path
+        android:fillColor="#3A3A42"
+        android:pathData="M31,38 L24,12 Q22.5,6.5 28,6 L35,8 Q38.5,9 37.5,13 L37,38 Z" />
+    <path
+        android:fillColor="#3A3A42"
+        android:pathData="M69,38 L76,12 Q77.5,6.5 72,6 L65,8 Q61.5,9 62.5,13 L63,38 Z" />
+    <!-- 内耳 -->
+    <path
+        android:fillColor="#E8722C"
+        android:pathData="M31.5,33 L27,14 L33,15 L33,33 Z" />
+    <path
+        android:fillColor="#E8722C"
+        android:pathData="M68.5,33 L73,14 L67,15 L67,33 Z" />
+
+    <!-- 脚 -->
+    <path
+        android:fillColor="#F2EFE6"
+        android:pathData="M28.5,88 a9.5,6 0 1,0 19,0 a9.5,6 0 1,0 -19,0" />
+    <path
+        android:fillColor="#F2EFE6"
+        android:pathData="M52.5,88 a9.5,6 0 1,0 19,0 a9.5,6 0 1,0 -19,0" />
+
+    <!-- 身体 -->
+    <path
+        android:fillColor="#3A3A42"
+        android:pathData="M27,60 Q27,55 32,55 L68,55 Q73,55 73,60 L73,81 Q73,87 67,87 L33,87 Q27,87 27,81 Z" />
+
+    <!-- 手臂 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,64 q-7,3 -7,11 q0,5 4,5"
+        android:strokeColor="#3A3A42"
+        android:strokeWidth="8"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M72,64 q7,3 7,11 q0,5 -4,5"
+        android:strokeColor="#3A3A42"
+        android:strokeWidth="8"
+        android:strokeLineCap="round" />
+
+    <!-- 头盔 -->
+    <path
+        android:fillColor="#F2EFE6"
+        android:pathData="M20,42 a30,26.5 0 1,0 60,0 a30,26.5 0 1,0 -60,0" />
+
+    <!-- 脸 -->
+    <path
+        android:fillColor="#3A3A42"
+        android:pathData="M27,44.5 a23,20 0 1,0 46,0 a23,20 0 1,0 -46,0" />
+
+    <!-- 眼睛：左弯线 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,42.5 q5.5,6.5 11,0"
+        android:strokeColor="#F5E800"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round" />
+    <!-- 眼睛：右圆圈 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M57.5,42 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"
+        android:strokeColor="#F5E800"
+        android:strokeWidth="3.2" />
+
+    <!-- 围巾 -->
+    <path
+        android:fillColor="#E8722C"
+        android:pathData="M27,53 L73,53 L50,76 Z" />
+    <path
+        android:fillColor="#E8722C"
+        android:pathData="M73,53 q9,-2 13,4 q-6,1.5 -8.5,6 q-4,-4.5 -4.5,-10 Z" />
+</vector>

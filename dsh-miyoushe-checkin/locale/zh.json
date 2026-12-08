@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "米游社签到",
+    "description": "扫码登录米游社，每天自动为原神、星穹铁道、绝区零、崩坏3 签到。新增 miyoushe_login 与 miyoushe_checkin 两个工具。登录凭据保存在当前配置档的凭据存储中，不会写入插件配置。"
+  }
+}

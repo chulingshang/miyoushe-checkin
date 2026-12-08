@@ -1,0 +1,25 @@
+{
+  "name": "@local/dsh-miyoushe-checkin",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "扫码登录米游社，每日自动为原神、星穹铁道、绝区零、崩坏3 签到。",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "qr.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

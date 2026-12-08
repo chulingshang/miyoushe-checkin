@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Miyoushe check-in",
+    "description": "Sign in to Miyoushe with a QR code and check in daily for Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, and Honkai Impact 3rd. Adds the miyoushe_login and miyoushe_checkin tools. Credentials are kept in the profile's credential store, never in configuration."
+  }
+}

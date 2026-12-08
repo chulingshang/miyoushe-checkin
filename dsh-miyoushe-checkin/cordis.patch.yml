@@ -1,0 +1,3 @@
+- insert:
+    - id: miyoushe-checkin
+      name: '@local/dsh-miyoushe-checkin'

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Miyoushe check-in icon">
+  <rect x="4" y="4" width="28" height="28" rx="5" fill="#3b82f6"/>
+  <rect x="4" y="4" width="28" height="28" rx="5" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
+  <path d="M9 8h3v3H9zM24 8h3v3h-3zM9 25h3v3H9z" fill="#bfdbfe"/>
+  <path d="M13 8h8M13 28h14M8 13v8M28 13v8" stroke="#bfdbfe" stroke-width="2" stroke-linecap="round"/>
+  <path d="M12 19.5l4 4 8-8" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

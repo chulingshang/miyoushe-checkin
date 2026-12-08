@@ -1,0 +1,115 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 空父样式：供 Text.xxx / Button.xxx 隐式继承 -->
+    <style name="Text" />
+    <style name="Button" />
+    <style name="Theme.MiyousheCheckin" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+    </style>
+
+    <!-- 斜体粗标题 -->
+    <style name="Text.Head">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold|italic</item>
+        <item name="android:fontFamily">sans-serif-black</item>
+    </style>
+
+    <style name="Text.HeadBig">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">25sp</item>
+        <item name="android:textStyle">bold|italic</item>
+        <item name="android:fontFamily">sans-serif-black</item>
+    </style>
+
+    <style name="Text.Meta">
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">monospace</item>
+    </style>
+
+    <style name="Text.Body">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- 小标签 -->
+    <style name="Chip">
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:textColor">@color/text2</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+    </style>
+
+    <style name="Chip.Yellow">
+        <item name="android:background">@drawable/bg_chip_yellow</item>
+        <item name="android:textColor">@color/on</item>
+    </style>
+
+    <style name="Chip.Lime">
+        <item name="android:background">@drawable/bg_chip_lime</item>
+        <item name="android:textColor">@color/on</item>
+    </style>
+
+    <style name="Chip.Accent">
+        <item name="android:background">@drawable/bg_chip_accent</item>
+        <item name="android:textColor">@color/on</item>
+    </style>
+
+    <style name="Chip.Cyan">
+        <item name="android:background">@drawable/bg_chip_cyan</item>
+        <item name="android:textColor">@color/on</item>
+    </style>
+
+    <style name="Chip.Ghost">
+        <item name="android:background">@drawable/bg_chip_ghost</item>
+        <item name="android:textColor">@color/muted</item>
+    </style>
+
+    <!-- 主按钮 -->
+    <style name="Button.Primary">
+        <item name="android:background">@drawable/bg_btn_primary</item>
+        <item name="android:textColor">@color/on</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold|italic</item>
+        <item name="android:fontFamily">sans-serif-black</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Button.Ghost">
+        <item name="android:background">@drawable/bg_btn_ghost</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- 卡片 -->
+    <style name="Card">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <!-- 方块图标底 -->
+    <style name="Tile">
+        <item name="android:background">@drawable/bg_tile</item>
+        <item name="android:layout_width">42dp</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:gravity">center</item>
+    </style>
+</resources>

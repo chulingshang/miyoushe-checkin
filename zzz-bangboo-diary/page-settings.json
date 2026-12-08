@@ -1,0 +1,41 @@
+{
+  "screens": {
+    "home.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "health.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "booking.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "logs.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "login.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    },
+    "login-phone.html": {
+      "original": {
+        "kind": "app",
+        "size": "390x844"
+      }
+    }
+  },
+  "format": "dsh-design-studio/page-settings@1"
+}
