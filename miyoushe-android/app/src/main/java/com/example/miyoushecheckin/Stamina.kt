@@ -179,7 +179,18 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                     if (arr != null && arr.length() > 0) groups.add(game to (0 until arr.length()).map { arr.getJSONObject(it) })
                 }
                 if (raw != store.cookies) return@launch
+                // aapi/widget/v2 只返回账号级数据，不带角色 UID；多 UID 时不能复制给每张角色卡。
+                val genshinRoles = groups.firstOrNull { it.first.key == "genshin" }?.second.orEmpty()
+                if (genshinRoles.size > 1) {
+                    for (role in genshinRoles) {
+                        val key = "${store.uid}/genshin/${role.getString("game_uid")}"
+                        if (!records.getBoolean("$key.manual", false)) {
+                            records.edit().remove(key).remove("$key.max").remove("$key.manual").remove("$key.time").apply()
+                        }
+                    }
+                }
                 // 角色列表拿不到、但有 stoken 时，仍然用便笺接口出一张原神卡：
+                // aapi/widget/v2 直接按账号返回，不需要 uid/server
                 // aapi/widget/v2 直接按账号返回，不需要 uid/server
                 if (store.hasStoken() && groups.none { it.first.key == "genshin" }) {
                     val g = MysApi.GAMES.first { it.key == "genshin" }
@@ -232,9 +243,12 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                             val url = "https://api-takumi-record.mihoyo.com$path".toHttpUrl().newBuilder()
                                 .addQueryParameter("role_id", uid).addQueryParameter("server", role.getString("region")).build()
                             try {
-                                // 原神优先走桌面组件同款接口（App 会话 stoken）：
-                                // 这是唯一能拿到真·实时树脂的通道，且不受 ltoken 的 5003 限制。
-                                val viaWidget = game.key == "genshin" && store.hasStoken()
+                                // 桌面组件接口不带角色 UID，只能用于单角色原神账号。
+                                // 多角色时改查带 role_id 的 dailyNote，且只接受角色级响应。
+                                val viaWidget = game.key == "genshin" && store.hasStoken() && roles.size == 1
+                                val roleSession = if (game.key == "genshin" && store.hasStoken()) {
+                                    "$session; mid=${store.stokenMid}; stoken=${store.stoken}"
+                                } else session
                                 val e = withContext(Dispatchers.IO) {
                                     if (viaWidget) {
                                         val res = MysApi(MysClient())
@@ -244,7 +258,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                                         val data = res.optJSONObject("data") ?: throw Rejected(-1)
                                         Energy.parse("genshin", data)
                                     } else {
-                                        Energy.parse(game.key, read(url, session, device, true))
+                                        Energy.parse(game.key, read(url, roleSession, device, true))
                                     }
                                 }
                                 ensureActive()

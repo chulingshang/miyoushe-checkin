@@ -22,9 +22,10 @@ object Changelog {
     data class Entry(val title: String, val desc: String, val highlight: Boolean = false)
 
     /** 公告版本号：改了才重新弹，与 build.gradle 的 versionName 保持一致。 */
-    const val VERSION = "1.2.6"
+    const val VERSION = "1.2.7"
 
     val entries = listOf(
+        Entry("修复原神多角色体力错位", "多角色时改用带角色 UID 的查询；无法取得该角色数据时显示无数据，不再把账号级体力复制到其他角色。", true),
         Entry("体力卡循环切换", "同一游戏有多个角色时，左右滑动都能从末尾回到开头。也可以点页码切换。", true),
         Entry("首页更清晰", "放大游戏图标、游戏名、签到状态和时间。", true),
         Entry("首页与体力卡片", "放大首页游戏名、图标和签到状态。体力页合并为一组卡片，未同步时可按角色手动记录，保留记录来源和时间。", true),
