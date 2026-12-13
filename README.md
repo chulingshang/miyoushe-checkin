@@ -1,4 +1,4 @@
-﻿# 米游社签到工具
+# 米游社签到工具
 
 米游社/米哈游游戏每日自动签到工具，支持 **Android App** 和 **DSH 插件** 两种形式。
 
@@ -18,9 +18,15 @@ dsh-miyoushe-checkin/  DSH 插件源码（Node.js）
 zzz-bangboo-diary/     绝区零风格设计稿（HTML/CSS）
 ```
 
+## 最新版：v1.2.6
+
+- 首页体力卡片支持同游戏多个角色左右循环切换。
+- 支持按角色手动记录体力，并显示记录来源和时间。
+- 星铁和绝区零实时便笺在部分账号/接口上可能返回 10041；未成功同步时 App 会保留手动记录，不会伪装成实时数据。
+
 ## 安装 Android App
 
-1. 下载 `miyoushe-checkin-debug.apk`（见 Releases）
+1. 下载 `miyoushe-checkin-1.2.6.apk`（见 Releases）
 2. 允许未知来源安装
 3. 打开 App，扫码登录或手机号登录
 4. 设置每日签到时间，开启自动签到

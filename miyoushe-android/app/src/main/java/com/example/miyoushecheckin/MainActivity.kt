@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         // 从登录页返回后刷新（顺带清理旧存档里的错误 cookie 镜像）
         client.loadCookies(store.cookies)
         refreshAll()
+        if (binding.pageEnergy.visibility == View.VISIBLE) board.show(binding.energyList)
         // 每次回到前台校准排程：已登录且开着开关就必须有任务在排队
         if (store.autoCheckin && store.isLoggedIn()) {
             Scheduler.schedule(this, store.signTime)
@@ -66,24 +67,47 @@ class MainActivity : AppCompatActivity() {
     private fun setupTabs() {
         binding.tabHome.setOnClickListener { switchTab(0) }
         binding.tabLogs.setOnClickListener { switchTab(1) }
+        binding.tabEnergy.setOnClickListener { switchTab(2) }
+    }
+
+    private val board by lazy { EnergyBoard(this, stamina) }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 811 || requestCode == 812) {
+            board.result(requestCode, resultCode)
+            if (!binding.tabEnergy.isSelected) switchTab(2)
+        }
+    }
+
+    override fun onStop() {
+        board.hide()
+        super.onStop()
     }
 
     private fun switchTab(index: Int) {
         val isHome = index == 0
+        val energy = index == 2
+        binding.pageEnergy.visibility = if (energy) View.VISIBLE else View.GONE
+        binding.tabEnergy.isSelected = energy
+        binding.tabEnergyIcon.setBackgroundResource(if (energy) R.drawable.bg_tab_ico_on else android.R.color.transparent)
+        binding.tabEnergyIcon.imageTintList = ColorStateList.valueOf(getColor(if (energy) R.color.on else R.color.text))
+        binding.tabEnergyText.setTextColor(getColor(if (energy) R.color.primary else R.color.muted))
         binding.pageHome.visibility = if (isHome) View.VISIBLE else View.GONE
-        binding.pageLogs.visibility = if (isHome) View.GONE else View.VISIBLE
+        binding.pageLogs.visibility = if (index == 1) View.VISIBLE else View.GONE
+        if (energy) board.show(binding.energyList) else board.hide()
 
         binding.tabHomeIco.setBackgroundResource(if (isHome) R.drawable.bg_tab_ico_on else android.R.color.transparent)
-        binding.tabLogsIco.setBackgroundResource(if (isHome) android.R.color.transparent else R.drawable.bg_tab_ico_on)
-        binding.tabHomeText.setTextColor(ContextCompat.getColor(this, if (isHome) R.color.primary else R.color.muted))
-        binding.tabLogsText.setTextColor(ContextCompat.getColor(this, if (isHome) R.color.muted else R.color.primary))
+        binding.tabLogsIco.setBackgroundResource(if (index == 1) R.drawable.bg_tab_ico_on else android.R.color.transparent)
+        binding.tabHomeText.setTextColor(getColor(if (isHome) R.color.primary else R.color.muted))
+        binding.tabLogsText.setTextColor(getColor(if (index == 1) R.color.primary else R.color.muted))
 
         // 选中态黄底上用黑图标，未选中黑底上用白图标
         binding.tabHomeIcon.imageTintList = ColorStateList.valueOf(
             ContextCompat.getColor(this, if (isHome) R.color.on else R.color.text)
         )
         binding.tabLogsIcon.imageTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (isHome) R.color.text else R.color.on)
+            getColor(if (index == 1) R.color.on else R.color.text)
         )
     }
 
@@ -117,6 +141,8 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
     }
 
     /** 渲染 4 个游戏的签到状态。 */
+    private val stamina by lazy { Stamina(this, store) }
+
     private fun renderGames() {
         binding.gameList.removeAllViews()
         val todayEntries = logStore.todayEntries()
@@ -155,7 +181,7 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
             binding.gameList.addView(
                 item,
                 LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
                 ),
             )
         }
@@ -170,7 +196,7 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
             if (!signed) continue
             val chip = TextView(this)
             chip.text = shortName(game.key)
-            chip.textSize = 10f
+            chip.textSize = 12f
             chip.setTextColor(ContextCompat.getColor(this, R.color.primary))
             chip.setBackgroundResource(R.drawable.bg_chip)
             chip.setPadding(dp(8), dp(3), dp(8), dp(3))

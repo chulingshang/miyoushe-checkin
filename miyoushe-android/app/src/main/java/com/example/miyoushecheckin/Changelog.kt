@@ -22,9 +22,53 @@ object Changelog {
     data class Entry(val title: String, val desc: String, val highlight: Boolean = false)
 
     /** 公告版本号：改了才重新弹，与 build.gradle 的 versionName 保持一致。 */
-    const val VERSION = "1.1.4"
+    const val VERSION = "1.2.6"
 
     val entries = listOf(
+        Entry("体力卡循环切换", "同一游戏有多个角色时，左右滑动都能从末尾回到开头。也可以点页码切换。", true),
+        Entry("首页更清晰", "放大游戏图标、游戏名、签到状态和时间。", true),
+        Entry("首页与体力卡片", "放大首页游戏名、图标和签到状态。体力页合并为一组卡片，未同步时可按角色手动记录，保留记录来源和时间。", true),
+        Entry("修正便笺提示", "角色便笺返回 10041 时保留错误码，不再提示必须验证。其他角色会继续查询。星铁开拓力可在米游社星铁版区的「工具箱 → 战绩 → 实时便笺」查看。", true),
+            Entry(
+                "网页登录一键恢复签到",
+                "米哈游封了第三方登录换取通道后签到会失效。现在在「体力 → 打开官方便笺 → 登录」里登录一次米哈游通行证，App 自动抓回网页登录态，签到立即恢复。",
+                highlight = true
+            ),
+            Entry(
+                "签到掉线自助修复",
+                "签到失败提示 -100 时不再需要重装：打开便笺页登录一次即可。",
+                highlight = true
+            ),
+        Entry(
+            "修复：手机验证码登录后签到失效",
+            "验证码登录拿到的是 App 会话（stoken），签到要的是网页会话（cookie_token）。现在登录时会用 login_ticket 顺便换回网页会话，一次把两条通道都拿齐，签到和体力都不耽误。",
+            highlight = true,
+        ),
+        Entry(
+            "体力不再依赖角色列表",
+            "网页会话过期时角色列表返回 -100，以前整页直接空白。现在只要有 stoken，原神体力照样实时显示，另外单独提示「重新扫码恢复签到」。",
+            highlight = true,
+        ),
+        Entry(
+            "可以用 stoken 直接开实时体力",
+            "体力页新增「粘贴 mid + stoken」：不用收验证码，粘一行票据就能读到官方实时数据。粘贴是合并而不是覆盖，签到用的 cookie_token 不会被冲掉。",
+            highlight = true,
+        ),
+        Entry(
+            "体力终于能真实时了",
+            "找到根因：便笺/桌面组件只认「App 会话」的 stoken，而扫码登录拿到的是网页会话的 ltoken，所以之前一直 5003。现在改用米游社桌面组件同款接口（aapi/widget/v2），树脂、委托、派遣都是官方实时数据。",
+            highlight = true,
+        ),
+        Entry(
+            "开启方式：一次手机验证码登录",
+            "体力页点「开启实时体力」，用手机号收一次验证码即可。扫码拿不到 stoken，所以这条路必须走验证码；登录一次之后长期有效。",
+            highlight = true,
+        ),
+        Entry("体力改走官方便笺网页", "实时体力接口被米游社风控挡成 5003（缺合法设备指纹，官方 getFp 也返回 -502）。现在改为在 App 内打开米游社官方便笺网页并注入登录态：设备指纹由网页自己算，因此是真实时数据，也不用在手机上装米游社。"),
+        Entry("自动抓取网页读到的数值", "便笺网页自己拉到的数据会被抓回来存成快照，体力页直接显示「原粹树脂 160 / 160」这样的数字和读取时间。", true),
+        Entry("官方组件降级为可选", "「＋ 官方组件」仍保留，但收进「官方组件（可选）」里，并说明系统自带卡片加不进来的原因。"),
+        Entry("体力只显示真实数据", "去掉了按时间推算的估算值。体力页现在只展示米游社官方组件里的数值和实时便笺接口返回的结果，显示多少就是多少。"),
+        Entry("实时便笺改为按需查询", "进入体力页不再自动请求便笺，原有查询入口保留。"),
         Entry(
             "首页改成一屏显示",
             "账号、今日签到、四个游戏、手动签到、签到时间、权限入口和页脚口号全部收进一屏，不用再上下滑动；小屏手机也做了适配。日志页仍可滚动查看历史。",
@@ -101,12 +145,19 @@ object Changelog {
         }
 
         dialog.show()
-        // 宽度占屏幕 88%，高度自适应
+        // 宽度占屏幕 88%，高度自适应；条目过多时列表内部滚动，避免超出屏幕
         val metrics = context.resources.displayMetrics
         dialog.window?.setLayout(
             (metrics.widthPixels * 0.88f).toInt(),
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
         )
+        binding.changelogScroll.post {
+            val max = (metrics.heightPixels * 0.58f).toInt()
+            if (binding.changelogScroll.height > max) {
+                binding.changelogScroll.layoutParams =
+                    binding.changelogScroll.layoutParams.apply { height = max }
+            }
+        }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
 }

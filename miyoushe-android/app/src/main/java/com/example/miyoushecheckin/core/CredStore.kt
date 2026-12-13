@@ -40,9 +40,28 @@ class CredStore(context: Context) {
         get() = prefs.getBoolean("auto_checkin", true)
         set(value) = prefs.edit().putBoolean("auto_checkin", value).apply()
 
+    /**
+     * App 会话 stoken（token_type=1）。
+     *
+     * 只有它能读实时便笺 / 桌面组件用的 `aapi/widget/v2`；
+     * 网页会话的 ltoken 读不了（一律 5003 或 10001）。
+     * 手机验证码登录会返回它，扫码（网页通道）不会。
+     */
+    var stoken: String
+        get() = prefs.getString("stoken", "") ?: ""
+        set(value) = prefs.edit().putString("stoken", value).apply()
+
+    /** 与 stoken 配对的 mid（形如 0mh1on06ao_mhy），stoken 鉴权必须成对出现。 */
+    var stokenMid: String
+        get() = prefs.getString("stoken_mid", "") ?: ""
+        set(value) = prefs.edit().putString("stoken_mid", value).apply()
+
+    /** 是否已具备实时便笺所需的 App 会话。 */
+    fun hasStoken(): Boolean = stoken.isNotBlank() && stokenMid.isNotBlank()
+
     fun isLoggedIn(): Boolean = cookies.isNotBlank()
 
     fun clearLogin() {
-        prefs.edit().remove("cookies").remove("uid").apply()
+        prefs.edit().remove("cookies").remove("uid").remove("stoken").remove("stoken_mid").apply()
     }
 }

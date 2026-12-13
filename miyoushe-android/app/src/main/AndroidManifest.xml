@@ -9,6 +9,11 @@
     <!-- 申请忽略电池优化，缺这条 ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 会被系统静默拒绝 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- 组件绑定由系统授权对话框确认，普通应用不持有静默绑定权限。 -->
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions" />
+    <uses-feature android:name="android.software.app_widgets" android:required="false" />
+    <queries><package android:name="com.mihoyo.hyperion" /></queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -36,6 +41,13 @@
             android:name=".PermGuideActivity"
             android:exported="false"
             android:label="后台权限设置" />
+
+        <!-- 官方便笺网页：注入登录态打开米游社 H5，读真实时体力 -->
+        <activity
+            android:name=".NoteWebActivity"
+            android:exported="false"
+            android:label="官方便笺"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <!-- 开机后重排自动签到（应对激进省电策略清掉 WorkManager 任务） -->
         <receiver

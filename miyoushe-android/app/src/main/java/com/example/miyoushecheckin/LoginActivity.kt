@@ -50,7 +50,23 @@ class LoginActivity : AppCompatActivity() {
         binding.btnLogin.setOnClickListener { verifyPhoneCode() }
         binding.btnManualCookie.setOnClickListener { showManualCookieDialog() }
 
-        startQrLogin()
+        // 从「体力」页进来时只要手机验证码通道：扫码（网页通道）拿不到 stoken
+        if (intent.getBooleanExtra(EXTRA_PHONE_ONLY, false)) {
+            setMode(false)
+        } else {
+            startQrLogin()
+        }
+        if (intent.getBooleanExtra(EXTRA_PASTE, false)) {
+            binding.root.post { showManualCookieDialog() }
+        }
+    }
+
+    companion object {
+        /** 只走手机验证码通道（为实时便笺补 App 会话）。 */
+        const val EXTRA_PHONE_ONLY = "phone_only"
+
+        /** 直接弹出「粘贴 Cookie / stoken」对话框。 */
+        const val EXTRA_PASTE = "paste_cookie"
     }
 
     override fun onDestroy() {
@@ -258,6 +274,11 @@ class LoginActivity : AppCompatActivity() {
                     val uid = data.optString("uid")
                     store.cookies = client.cookies
                     if (uid.isNotBlank()) store.uid = uid
+                    // 手机验证码登录同时拿到 App 会话 stoken —— 存下来，实时便笺才有数据
+                    if (client.lastStoken.isNotBlank() && client.lastMid.isNotBlank()) {
+                        store.stoken = client.lastStoken
+                        store.stokenMid = client.lastMid
+                    }
                     Toast.makeText(this@LoginActivity, "登录成功", Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
@@ -300,20 +321,28 @@ class LoginActivity : AppCompatActivity() {
         container.addView(input)
 
         AlertDialog.Builder(this)
-            .setTitle("手动输入 Cookie")
-            .setMessage("浏览器登录 user.mihoyo.com → F12 → Console → 输入 document.cookie 复制")
+            .setTitle("粘贴 Cookie 或 stoken")
+            .setMessage(
+                "两种都行，会自动合并（不会覆盖已有登录）：\n" +
+                    "① 完整 Cookie：浏览器 user.mihoyo.com → F12 → Console → document.cookie\n" +
+                    "② 只补体力票据：粘贴 mid=xxx; stoken=xxx"
+            )
             .setView(container)
             .setPositiveButton("保存") { _, _ ->
                 val raw = input.text.toString().trim()
                 if (raw.isBlank()) {
-                    Toast.makeText(this, "Cookie 为空", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "内容为空", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                if (!raw.contains("cookie_token")) {
-                    Toast.makeText(this, "Cookie 里缺少 cookie_token，请确认复制完整", Toast.LENGTH_LONG).show()
+                val hasCookieToken = raw.contains("cookie_token") || raw.contains("ltoken")
+                val hasStoken = raw.contains("stoken=")
+                if (!hasCookieToken && !hasStoken) {
+                    Toast.makeText(this, "既没有 cookie_token/ltoken，也没有 stoken", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                client.setRawCookies(raw)
+                // 合并而不是覆盖：补 stoken 时不能把签到用的 cookie_token 冲掉
+                if (store.cookies.isNotBlank()) client.setRawCookies(store.cookies)
+                client.mergeRawCookies(raw)
                 store.cookies = client.cookies
                 // 尝试从 cookie 里解析 uid
                 val uid = parseCookieValue(raw, "account_id_v2")
@@ -321,6 +350,13 @@ class LoginActivity : AppCompatActivity() {
                     ?: parseCookieValue(raw, "ltuid_v2")
                     ?: parseCookieValue(raw, "ltuid")
                 if (!uid.isNullOrBlank()) store.uid = uid
+                // 若粘贴内容里带 stoken（App 会话），顺手存下来，实时便笺就能用
+                val st = parseCookieValue(raw, "stoken")
+                val mid = parseCookieValue(raw, "mid") ?: parseCookieValue(raw, "account_mid_v2")
+                if (!st.isNullOrBlank() && !mid.isNullOrBlank()) {
+                    store.stoken = st
+                    store.stokenMid = mid
+                }
                 Toast.makeText(this, "已保存 Cookie", Toast.LENGTH_SHORT).show()
                 finish()
             }

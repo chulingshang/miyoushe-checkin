@@ -30,6 +30,14 @@ class MysClient {
     @Volatile
     var lastRaw: String = ""
 
+    /** 手机验证码登录拿到的 App 会话 stoken（token_type=1），供实时便笺使用。 */
+    @Volatile
+    var lastStoken: String = ""
+
+    /** 与 [lastStoken] 配对的 mid。 */
+    @Volatile
+    var lastMid: String = ""
+
     /** 收集到的 cookie。 */
     private val jar = ConcurrentHashMap<String, String>()
 
@@ -85,6 +93,7 @@ class MysClient {
         referer: String,
         signgame: String? = null,
         passport: Boolean = false,
+        cookieOverride: String? = null,
     ): Map<String, String> {
         val m = HashMap<String, String>()
         m["User-Agent"] = UA
@@ -108,8 +117,35 @@ class MysClient {
         m["x-rpc-channel"] = "miyousheluodi"
         m["DS"] = DsSigner.ds1()
         if (signgame != null) m["x-rpc-signgame"] = signgame
-        if (cookies.isNotEmpty()) m["Cookie"] = cookies
+        val ck = cookieOverride ?: cookies
+        if (ck.isNotEmpty()) m["Cookie"] = ck
         return m
+    }
+
+    /**
+     * 用**指定 Cookie** 发 GET，不使用当前会话 cookie。
+     *
+     * 实时便笺（`aapi/widget/v2`）只认 App 会话的 `mid` + `stoken`，
+     * 而签到用的是网页会话的 ltoken/cookie_token —— 两套凭据必须分开送，
+     * 混在一起会被服务端按 ltoken 解析而报 10001。
+     */
+    fun getWithCookie(
+        url: String,
+        deviceId: String,
+        cookie: String,
+        referer: String,
+        signgame: String? = null,
+    ): JSONObject {
+        val req = Request.Builder()
+            .url(url)
+            .get()
+            .apply { headers(deviceId, referer, signgame, false, cookie).forEach { (k, v) -> header(k, v) } }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: "{}"
+            lastRaw = body
+            return JSONObject(body)
+        }
     }
 
     fun get(
@@ -200,6 +236,45 @@ class MysClient {
             return JSONObject().put("retcode", -1)
                 .put("message", "登录成功但未返回 token").put("step", 2)
         }
+        // App 会话票据：实时便笺只认这一对，必须留出去给调用方落盘
+        lastStoken = stoken
+        lastMid = mid
+
+        // 关键：手机验证码登录返回的是 App 会话（stoken），签到要的是网页会话
+        // （cookie_token / ltoken）。login_ticket 就是这两者之间的桥：
+        // getMultiTokenByLoginTicket 能把同一张票换成网页会话，不换就永远签不了到。
+        val loginTicket = data?.optString("login_ticket").orEmpty()
+        val uidHint = aid.ifBlank { mid }
+        if (loginTicket.isNotEmpty()) {
+            val multi = get(
+                "$TAKUMI/auth/api/getMultiTokenByLoginTicket?login_ticket=$loginTicket&uid=$uidHint&token_types=4",
+                deviceId, REFERER_APP,
+            )
+            val list = multi.optJSONObject("data")?.optJSONArray("list")
+            var ck = ""
+            var lt = ""
+            if (multi.optInt("retcode") == 0 && list != null) {
+                for (i in 0 until list.length()) {
+                    val o = list.optJSONObject(i) ?: continue
+                    when (o.optString("name")) {
+                        "cookie_token" -> ck = o.optString("token")
+                        "ltoken" -> lt = o.optString("token")
+                    }
+                }
+            }
+            if (ck.isNotEmpty()) {
+                jar["account_mid_v2"] = mid
+                jar["mid"] = mid
+                jar["account_id_v2"] = uidHint
+                jar["account_id"] = uidHint
+                jar["cookie_token_v2"] = ck
+                jar["cookie_token"] = ck
+                if (lt.isNotEmpty()) jar["ltoken"] = lt
+                jar["stoken"] = stoken
+                syncCookies()
+                return JSONObject().put("retcode", 0).put("message", "OK").put("uid", uidHint)
+            }
+        }
 
         if (jar.containsKey("cookie_token") || jar.containsKey("cookie_token_v2")) {
             jar["mid"] = mid
@@ -245,6 +320,16 @@ class MysClient {
     /** 直接设置整串 Cookie（手动粘贴用）。 */
     fun setRawCookies(raw: String) {
         jar.clear()
+        mergeRawCookies(raw)
+    }
+
+    /**
+     * 把一串 Cookie **合并**进现有会话（同名的以新值为准）。
+     *
+     * 用途：补 `mid` + `stoken` 这对 App 会话票据去开实时体力，
+     * 同时保留扫码拿到的 `cookie_token` / `ltoken`（签到要靠它们）。
+     */
+    fun mergeRawCookies(raw: String) {
         val cleaned = raw.trim().replace("\n", "").replace("\r", "")
         for (part in cleaned.split(";")) {
             val p = part.trim()

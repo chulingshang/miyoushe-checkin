@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="46dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
     android:gravity="center_vertical"
+    android:minHeight="54dp"
     android:orientation="horizontal"
-    android:paddingStart="4dp"
-    android:paddingEnd="2dp">
+    android:paddingStart="2dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="2dp">
 
     <FrameLayout
         android:id="@+id/tile"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:background="@drawable/bg_tile">
 
         <ImageView
             android:id="@+id/ivIcon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:layout_width="25dp"
+            android:layout_height="25dp"
             android:layout_gravity="center"
             android:contentDescription="游戏图标" />
     </FrameLayout>
@@ -33,23 +37,30 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="@color/text"
-            android:textSize="13sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvMeta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
             android:fontFamily="monospace"
             android:includeFontPadding="false"
+            android:maxLines="1"
             android:textColor="@color/muted"
-            android:textSize="9sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/tvState"
-        style="@style/Chip.Lime"
+        style="@style/Chip.Lime" android:textSize="14sp"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp" />
 </LinearLayout>

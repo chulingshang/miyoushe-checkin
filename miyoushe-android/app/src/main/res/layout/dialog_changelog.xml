@@ -55,13 +55,18 @@
         android:textColor="@color/muted"
         android:textSize="10sp" />
 
-    <!-- 更新条目 -->
-    <LinearLayout
-        android:id="@+id/changelogItems"
+    <!-- 更新条目：条目多时由代码限制最大高度，内部滚动 -->
+    <ScrollView
+        android:id="@+id/changelogScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical" />
+        android:layout_marginTop="8dp">
+        <LinearLayout
+            android:id="@+id/changelogItems"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
 
     <!-- 知道了 -->
     <TextView

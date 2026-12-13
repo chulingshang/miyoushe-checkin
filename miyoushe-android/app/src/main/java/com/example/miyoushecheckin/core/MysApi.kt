@@ -62,6 +62,25 @@ class MysApi(private val client: MysClient) {
         )
     }
 
+    // --- 实时便笺（App 会话 stoken） ---
+
+    /**
+     * 原神实时便笺 —— 与米游社桌面组件**同一个接口**。
+     *
+     * 返回 `current_resin` / `max_resin` / `resin_recovery_time`（秒）/
+     * `finished_task_num` / `total_task_num` / `current_expedition_num` / `expeditions`。
+     *
+     * 只认 `mid` + `stoken`（App 会话），ltoken 一律 10001 / 5003。
+     * 星铁与绝区零没有对应接口（实测 404），只能保持不可用。
+     */
+    fun genshinWidget(deviceId: String, mid: String, stoken: String): JSONObject =
+        client.getWithCookie(
+            "https://api-takumi-record.mihoyo.com/game_record/genshin/aapi/widget/v2?game_id=2",
+            deviceId,
+            "mid=$mid; stoken=$stoken",
+            MysClient.REFERER_ACT,
+        )
+
     // --- 角色 ---
 
     fun listRoles(deviceId: String, game: Game): List<Role> {
