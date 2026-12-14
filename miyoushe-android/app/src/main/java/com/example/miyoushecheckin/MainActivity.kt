@@ -49,6 +49,9 @@ class MainActivity : AppCompatActivity() {
         refreshAll()
 
         // 有新版本时展示更新公告（每个版本只弹一次）
+        // 体力页顶部果冻按钮的圆环和粒子会画到按钮外，滚动容器和列表都不能裁剪
+        binding.pageEnergy.clipChildren = false
+        binding.energyList.clipChildren = false
         binding.root.post { Changelog.show(this) }
     }
 

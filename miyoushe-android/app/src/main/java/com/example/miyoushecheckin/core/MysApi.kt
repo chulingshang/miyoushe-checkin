@@ -65,21 +65,38 @@ class MysApi(private val client: MysClient) {
     // --- 实时便笺（App 会话 stoken） ---
 
     /**
-     * 原神实时便笺 —— 与米游社桌面组件**同一个接口**。
-     *
-     * 返回 `current_resin` / `max_resin` / `resin_recovery_time`（秒）/
-     * `finished_task_num` / `total_task_num` / `current_expedition_num` / `expeditions`。
-     *
-     * 只认 `mid` + `stoken`（App 会话），ltoken 一律 10001 / 5003。
-     * 星铁与绝区零没有对应接口（实测 404），只能保持不可用。
+     * 官方实时体力 widget。它按 stoken 所属账号返回，不含可依赖的角色 UID；调用方必须
+     * 先确认该游戏只有一个已绑定 UID，才能把结果显示在角色卡上。
      */
+    fun gameRecordWidget(gameKey: String, deviceId: String, mid: String, stoken: String, roleUid: String? = null, roleServer: String? = null): JSONObject {
+        val cookie = "mid=$mid; stoken=$stoken"
+        val url: String
+        val signgame: String?
+        val extra: Map<String, String>
+        when (gameKey) {
+            "genshin" -> {
+                url = "https://api-takumi-record.mihoyo.com/game_record/genshin/aapi/widget/v2?game_id=2" +
+                    (if (roleUid.isNullOrBlank()) "" else "&role_id=$roleUid&server=$roleServer")
+                signgame = null
+                extra = emptyMap()
+            }
+            "star_rail" -> {
+                url = "https://api-takumi-record.mihoyo.com/game_record/app/hkrpg/aapi/widget?game_id=6"
+                signgame = null
+                extra = emptyMap()
+            }
+            "zzz" -> {
+                url = "https://api-takumi-record.mihoyo.com/event/game_record_zzz/api/zzz/widget"
+                signgame = "zzz"
+                extra = mapOf("x-rpc-game_biz" to "nap_cn", "x-rpc-platform" to "2")
+            }
+            else -> error("unsupported game widget: $gameKey")
+        }
+        return client.getWithCookie(url, deviceId, cookie, MysClient.REFERER_APP, signgame, "2", extra)
+    }
+
     fun genshinWidget(deviceId: String, mid: String, stoken: String): JSONObject =
-        client.getWithCookie(
-            "https://api-takumi-record.mihoyo.com/game_record/genshin/aapi/widget/v2?game_id=2",
-            deviceId,
-            "mid=$mid; stoken=$stoken",
-            MysClient.REFERER_ACT,
-        )
+        gameRecordWidget("genshin", deviceId, mid, stoken)
 
     // --- 角色 ---
 

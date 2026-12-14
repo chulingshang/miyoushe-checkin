@@ -94,6 +94,7 @@ class MysClient {
         signgame: String? = null,
         passport: Boolean = false,
         cookieOverride: String? = null,
+        clientTypeOverride: String? = null,
     ): Map<String, String> {
         val m = HashMap<String, String>()
         m["User-Agent"] = UA
@@ -108,7 +109,7 @@ class MysClient {
             m["x-rpc-verify_key"] = DsSigner.APP_ID
         }
         // passport 用 client_type=4，业务接口（签到）用 5
-        m["x-rpc-client_type"] = if (passport) "4" else DsSigner.CLIENT_TYPE
+        m["x-rpc-client_type"] = if (passport) "4" else (clientTypeOverride ?: DsSigner.CLIENT_TYPE)
         m["x-rpc-platform"] = "android"
         m["x-rpc-device_id"] = deviceId
         m["x-rpc-device_name"] = "Xiaomi 22011211C"
@@ -135,11 +136,17 @@ class MysClient {
         cookie: String,
         referer: String,
         signgame: String? = null,
+        clientType: String? = null,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): JSONObject {
         val req = Request.Builder()
             .url(url)
             .get()
-            .apply { headers(deviceId, referer, signgame, false, cookie).forEach { (k, v) -> header(k, v) } }
+            .apply {
+                headers(deviceId, referer, signgame, false, cookie, clientType)
+                    .forEach { (k, v) -> header(k, v) }
+                extraHeaders.forEach { (k, v) -> header(k, v) }
+            }
             .build()
         http.newCall(req).execute().use { resp ->
             val body = resp.body?.string() ?: "{}"
