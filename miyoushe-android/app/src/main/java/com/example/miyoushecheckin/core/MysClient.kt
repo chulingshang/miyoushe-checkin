@@ -38,6 +38,10 @@ class MysClient {
     @Volatile
     var lastMid: String = ""
 
+    /** 登录返回的账号昵称（user_info.nickname），首页显示账号主人用。 */
+    @Volatile
+    var lastNickname: String = ""
+
     /** 收集到的 cookie。 */
     private val jar = ConcurrentHashMap<String, String>()
 
@@ -238,6 +242,7 @@ class MysClient {
         val stoken = data?.optJSONObject("token")?.optString("token") ?: ""
         val mid = data?.optJSONObject("user_info")?.optString("mid") ?: ""
         val aid = data?.optJSONObject("user_info")?.optString("aid") ?: ""
+        lastNickname = data?.optJSONObject("user_info")?.optString("nickname") ?: ""
 
         if (stoken.isEmpty() || mid.isEmpty()) {
             return JSONObject().put("retcode", -1)
@@ -397,6 +402,8 @@ class MysClient {
 
         val PASSPORT = "https://passport-api.miyoushe.com"
         val PASSPORT_MOBILE = "https://passport-api.mihoyo.com"
+        val BBS = "https://bbs-api.miyoushe.com"
+        val REFERER_BBS = "https://www.miyoushe.com/"
 
         fun newDeviceId(): String = UUID.randomUUID().toString()
     }

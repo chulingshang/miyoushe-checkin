@@ -22,9 +22,10 @@ object Changelog {
     data class Entry(val title: String, val desc: String, val highlight: Boolean = false)
 
     /** 公告版本号：改了才重新弹，与 build.gradle 的 versionName 保持一致。 */
-    const val VERSION = "1.2.20"
+    const val VERSION = "1.2.21"
 
     val entries = listOf(
+        Entry("首页显示真实账号", "不再写死开发者名字：首页与日志页显示当前登录账号的昵称和账号ID，换账号登录后自动跟着变；昵称取不到时显示账号ID。", true),
         Entry("体力卡片全新视觉", "体力页的卡片改成 16:9 画面卡：原神是山谷日出，星穹铁道是宇宙，绝区零是赛博天际线。背景里的太阳、恒星、落日会随体力进度升起。卡片中央可以单独刷新，右上角标明「实时」或「缓存」。", true),
         Entry("原神卡片精简", "去掉卡片上的账号便笺说明和角色列表，只保留体力数值、进度条和回满倒计时。", true),
         Entry("原神体力只显示一份", "原神多角色时，官方只按账号返回一份体力。体力页改为只显示这一份账号便笺，并列出账号下的角色；不再按角色分别请求，也不再生成空白角色卡。", true),

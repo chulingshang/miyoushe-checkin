@@ -132,15 +132,47 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
 
     private fun refreshAll() {
         updateAccountRow()
+        fetchNickname()
         renderGames()
         updateTimeCard()
         renderLogs()
     }
 
     private fun updateAccountRow() {
-        val name = if (store.uid.isNotBlank()) "初凌觞" else "未登录"
-        binding.tvAccName.text = name
-        binding.tvAutoSub.text = "全部账号 · ${MysApi.GAMES.size} 个游戏"
+        binding.tvAccName.text = displayName()
+        binding.tvAutoSub.text = if (store.uid.isNotBlank())
+            "账号ID ${store.uid} · ${MysApi.GAMES.size} 个游戏"
+        else "全部账号 · ${MysApi.GAMES.size} 个游戏"
+    }
+
+    /** 首页显示账号主人：昵称优先，没有则账号ID，不再写死开发者名字。 */
+    private fun displayName(): String = when {
+        store.uid.isNotBlank() && store.nickname.isNotBlank() && store.nicknameUid == store.uid -> store.nickname
+        store.uid.isNotBlank() -> "账号 ${store.uid}"
+        store.isLoggedIn() -> "已登录"
+        else -> "未登录"
+    }
+
+    private var fetchingNickname = false
+
+    /** 旧登录态没存过昵称：补取一次社区资料；失败就保持账号ID显示。 */
+    private fun fetchNickname() {
+        val uid = store.uid
+        if (uid.isBlank() || !store.isLoggedIn() || fetchingNickname) return
+        if (store.nickname.isNotBlank() && store.nicknameUid == uid) return
+        fetchingNickname = true
+        lifecycleScope.launch {
+            val nick = withContext(Dispatchers.IO) {
+                runCatching { api.accountNickname(store.deviceId, uid) }.getOrDefault("")
+            }
+            fetchingNickname = false
+            if (nick.isNotBlank() && store.uid == uid) {
+                store.nickname = nick
+                store.nicknameUid = uid
+                updateAccountRow()
+                renderLogs()
+            }
+        }
     }
 
     /** 渲染 4 个游戏的签到状态。 */
@@ -316,6 +348,8 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
         binding.tvMonthSub.text = if (byGame.isEmpty()) "暂无记录"
         else byGame.entries.joinToString(" · ") { "${shortName2(it.key)} ${it.value} 次" }
         binding.tvStreak.text = "连续 ${logStore.streak()} 天"
+        binding.tvLogMonth.text =
+            "${displayName()} · ${java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1} 月"
 
         binding.tvLogEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
 

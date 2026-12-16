@@ -156,9 +156,11 @@ class LoginActivity : AppCompatActivity() {
                     if (status == "Confirmed") {
                         val hasCookie = client.hasLoginCookie()
                         if (hasCookie) {
-                            val aid = data?.optJSONObject("data")?.optJSONObject("user_info")?.optString("aid") ?: ""
+                            val userInfo = data?.optJSONObject("data")?.optJSONObject("user_info")
+                            val aid = userInfo?.optString("aid") ?: ""
+                            val nick = userInfo?.optString("nickname") ?: ""
                             store.cookies = client.cookies
-                            if (aid.isNotBlank()) store.uid = aid
+                            store.bindAccount(aid, nick)
                             withContext(Dispatchers.Main) {
                                 polling = false
                                 Toast.makeText(this@LoginActivity, "登录成功", Toast.LENGTH_SHORT).show()
@@ -273,7 +275,7 @@ class LoginActivity : AppCompatActivity() {
                 if (retcode == 0) {
                     val uid = data.optString("uid")
                     store.cookies = client.cookies
-                    if (uid.isNotBlank()) store.uid = uid
+                    store.bindAccount(uid, client.lastNickname)
                     // 手机验证码登录同时拿到 App 会话 stoken —— 存下来，实时便笺才有数据
                     if (client.lastStoken.isNotBlank() && client.lastMid.isNotBlank()) {
                         store.stoken = client.lastStoken
@@ -349,7 +351,7 @@ class LoginActivity : AppCompatActivity() {
                     ?: parseCookieValue(raw, "account_id")
                     ?: parseCookieValue(raw, "ltuid_v2")
                     ?: parseCookieValue(raw, "ltuid")
-                if (!uid.isNullOrBlank()) store.uid = uid
+                if (!uid.isNullOrBlank()) store.bindAccount(uid)
                 // 若粘贴内容里带 stoken（App 会话），顺手存下来，实时便笺就能用
                 val st = parseCookieValue(raw, "stoken")
                 val mid = parseCookieValue(raw, "mid") ?: parseCookieValue(raw, "account_mid_v2")

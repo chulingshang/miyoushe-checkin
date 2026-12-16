@@ -62,6 +62,22 @@ class MysApi(private val client: MysClient) {
         )
     }
 
+    // --- 账号昵称 ---
+
+    /**
+     * 社区账号昵称（首页显示账号主人，而不是写死的名字）。
+     * getUserFullInfo 是公开资料接口，返回 data.user_info.nickname；
+     * 失败返回空串，调用方回退显示「账号 UID」。
+     */
+    fun accountNickname(deviceId: String, uid: String): String {
+        val data = client.get(
+            "${MysClient.BBS}/user/api/getUserFullInfo?uid=$uid",
+            deviceId, MysClient.REFERER_BBS,
+        )
+        if (data.optInt("retcode") != 0) return ""
+        return data.optJSONObject("data")?.optJSONObject("user_info")?.optString("nickname") ?: ""
+    }
+
     // --- 实时便笺（App 会话 stoken） ---
 
     /**

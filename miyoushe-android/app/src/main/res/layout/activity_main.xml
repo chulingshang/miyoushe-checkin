@@ -46,7 +46,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="5dp"
-                        android:text="初凌觞"
+                        android:text="未登录"
                         android:textColor="@color/text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -490,7 +490,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:text="初凌觞 · 12 月"
+                        android:text="本月"
                         android:textColor="@color/muted"
                         android:textSize="10sp" />
                 </LinearLayout>

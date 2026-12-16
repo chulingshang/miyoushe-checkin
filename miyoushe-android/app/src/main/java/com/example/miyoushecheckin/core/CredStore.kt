@@ -56,12 +56,38 @@ class CredStore(context: Context) {
         get() = prefs.getString("stoken_mid", "") ?: ""
         set(value) = prefs.edit().putString("stoken_mid", value).apply()
 
+    /** 账号昵称（与 nicknameUid 配对，换账号后旧昵称不会串显）。 */
+    var nickname: String
+        get() = prefs.getString("nickname", "") ?: ""
+        set(value) = prefs.edit().putString("nickname", value).apply()
+
+    /** 昵称所属的账号 UID，与当前 uid 一致时才作为账号主人显示。 */
+    var nicknameUid: String
+        get() = prefs.getString("nickname_uid", "") ?: ""
+        set(value) = prefs.edit().putString("nickname_uid", value).apply()
+
+    /**
+     * 登录成功时写入 UID，并顺带绑定昵称。
+     * 换新账号且没拿到新昵称时清掉旧昵称，避免显示上一个账号的名字。
+     */
+    fun bindAccount(uid: String, nickname: String = "") {
+        if (uid.isNotBlank()) this.uid = uid
+        if (uid.isNotBlank() && nickname.isNotBlank()) {
+            this.nickname = nickname
+            this.nicknameUid = uid
+        } else if (this.nicknameUid != this.uid) {
+            this.nickname = ""
+            this.nicknameUid = ""
+        }
+    }
+
     /** 是否已具备实时便笺所需的 App 会话。 */
     fun hasStoken(): Boolean = stoken.isNotBlank() && stokenMid.isNotBlank()
 
     fun isLoggedIn(): Boolean = cookies.isNotBlank()
 
     fun clearLogin() {
-        prefs.edit().remove("cookies").remove("uid").remove("stoken").remove("stoken_mid").apply()
+        prefs.edit().remove("cookies").remove("uid").remove("stoken").remove("stoken_mid")
+            .remove("nickname").remove("nickname_uid").apply()
     }
 }
