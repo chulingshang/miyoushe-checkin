@@ -41,4 +41,19 @@ object DsSigner {
         val digest = MessageDigest.getInstance("MD5").digest(input.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
+
+    /**
+     * 米游社 DS2（请求体 + URL 参数签名），星铁官方小组件接口用它。
+     *   ds = md5("salt=<salt>&t=<t>&r=<r>&b=<body>&q=<query>")
+     *   r 为 100001..200000 的整数；body/query 为空时传空串。
+     * 小组件（widget）走的是数据签名盐 [WIDGET_SALT]，与网页便笺的盐不同。
+     */
+    const val WIDGET_SALT = "t0qEgfub6cvueAPgR5m9aQWWVciEer7v"
+
+    fun ds2(data: String = "", query: String = "", salt: String = WIDGET_SALT): String {
+        val t = System.currentTimeMillis() / 1000
+        val r = kotlin.random.Random.nextInt(100001, 200001)
+        val c = md5("salt=$salt&t=$t&r=$r&b=$data&q=$query")
+        return "$t,$r,$c"
+    }
 }

@@ -97,9 +97,9 @@ class MysApi(private val client: MysClient) {
                 extra = emptyMap()
             }
             "star_rail" -> {
-                url = "https://api-takumi-record.mihoyo.com/game_record/app/hkrpg/aapi/widget?game_id=6"
-                signgame = null
-                extra = emptyMap()
+                url = "https://api-takumi-record.mihoyo.com/game_record/app/hkrpg/aapi/widget"
+                // 星铁 widget 只认 DS2 + 旧版 app 头（DS1 会 -10001），单独走一条请求
+                return client.getWidgetDs2(url, deviceId, cookie)
             }
             "zzz" -> {
                 url = "https://api-takumi-record.mihoyo.com/event/game_record_zzz/api/zzz/widget"

@@ -452,7 +452,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                             try {
                                 // widget 是账号级数据；只有游戏角色 UID 唯一时才映射到角色卡。
                                 val viaWidget = store.hasStoken() && roles.size == 1 &&
-                                    game.key in listOf("genshin", "zzz")
+                                    game.key in listOf("genshin", "star_rail", "zzz")
                                 if (game.key == "zzz" && !viaWidget) {
                                     failures += "$roleLabel 需要 stoken 和唯一绑定 UID 才能安全查询 widget"
                                     return@add

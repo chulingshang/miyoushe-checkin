@@ -159,6 +159,44 @@ class MysClient {
         }
     }
 
+    /**
+     * 星穹铁道 widget：走 DS2（salt t0qE...，q/b 为空）+ 旧版 app 头，按社区可行配方单独发，
+     * 不复用签到那套 DS1 头。实测 1.2.22 及之前 DS1 头会被 -10001 拒绝。
+     */
+    fun getWidgetDs2(url: String, deviceId: String, cookie: String): JSONObject {
+        val rnd = java.util.Random()
+        fun randomText(n: Int): String {
+            val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+            val sb = StringBuilder()
+            repeat(n) { sb.append(chars[rnd.nextInt(chars.length)]) }
+            return sb.toString()
+        }
+        val req = Request.Builder()
+            .url(url)
+            .get()
+            .apply {
+                header("User-Agent", "okhttp/4.9.3")
+                header("Accept", "*/*")
+                header("x-rpc-app_version", "2.68.1")
+                header("x-rpc-channel", "miyousheluodi")
+                header("x-rpc-client_type", "2")
+                header("x-rpc-device_id", randomText(32).uppercase())
+                header("x-rpc-device_model", "Mi 10")
+                header("x-rpc-device_name", randomText(8))
+                header("x-rpc-device_fp", "38d7f0aac0ab7")
+                header("x-rpc-sys_version", "12")
+                header("x-rpc-verify_key", "bll8iq97cem8")
+                header("Referer", REFERER_APP)
+                header("DS", DsSigner.ds2())
+                header("Cookie", cookie)
+            }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            val body = resp.body?.string() ?: "{}"
+            lastRaw = body
+            return JSONObject(body)
+        }
+    }
     fun get(
         url: String,
         deviceId: String,
