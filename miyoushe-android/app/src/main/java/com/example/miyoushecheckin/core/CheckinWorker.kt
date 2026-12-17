@@ -1,5 +1,6 @@
 package com.example.miyoushecheckin.core
 
+import com.example.miyoushecheckin.saveResult
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -20,6 +21,7 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val store = CredStore(ctx)
 
         // 关掉开关或没登录就不签，但仍然不打断排程（下面统一重排）
+        val owner = store.uid
         val enabled = store.autoCheckin && store.isLoggedIn()
         var summary: CheckinRunner.Summary? = null
 
@@ -55,6 +57,7 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
 
         // 关键：无论成功失败，只要开关还开着就排下一次，避免一次失败就永久停摆
+        if (enabled && owner == store.uid) ctx.saveResult(owner, summary)
         if (store.autoCheckin) {
             Scheduler.schedule(ctx, store.signTime)
         }
@@ -66,9 +69,11 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private fun showNotification(ctx: Context, summary: CheckinRunner.Summary) {
         val channelId = "mys_checkin"
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(channelId, "米游社签到", NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel(channelId, "米游社签到", NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        }
 
         val signed = summary.results.count { it.signed }
         val title = when {
@@ -78,7 +83,8 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         val text = CheckinRunner.toText(summary).take(500)
 
-        if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
+        if (android.os.Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED
         ) {
             val notif = NotificationCompat.Builder(ctx, channelId)

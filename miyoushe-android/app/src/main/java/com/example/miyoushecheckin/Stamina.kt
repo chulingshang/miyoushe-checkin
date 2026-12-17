@@ -19,13 +19,6 @@ import java.util.*
 import java.util.concurrent.TimeUnit
 
 internal data class Energy(val current: Int, val limit: Int, val seconds: Long?) {
-    fun remaining(elapsed: Long): String {
-        if (current >= limit) return "已回满"
-        val left = (seconds ?: return "回满时间未知") - elapsed
-        if (left <= 0) return "预计已回满，重新打开可核实"
-        return String.format(Locale.ROOT, "%02d:%02d:%02d 后回满", left / 3600, left / 60 % 60, left % 60)
-    }
-
     companion object {
         fun parse(key: String, data: JSONObject): Energy {
             val energy = data.optJSONObject("energy")
@@ -51,7 +44,38 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
     private var ticker: Job? = null
     private var query: Job? = null
     private var owner: String? = null
-    private val clocks = mutableListOf<() -> Unit>()
+    private val clocks = mutableMapOf<StaminaCard, () -> Unit>()
+    private fun bindClock(card: StaminaCard, game: String, key: String, live: Boolean, trusted: Boolean = true) {
+        clocks.remove(card)
+        val n = records.getInt(key, -1)
+        val cap = records.getInt("$key.max", 0)
+        val saved = records.getLong("$key.time", 0)
+        if (!trusted || n < 0 || cap <= 0 || saved <= 0) {
+            card.showEmpty(); card.clock.text = "暂无读数"; return
+        }
+        val seconds = records.getLong("$key.recovery", -1)
+        val manual = records.getBoolean("$key.manual", false)
+        val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - saved).coerceAtLeast(0)
+        var previous = -1
+        val tick: () -> Unit = {
+            val age = (SystemClock.elapsedRealtime() - base) / 1000
+            val r = Recovery.at(game, n, cap, seconds, age)
+            if (previous != r.value) {
+                card.show(r.value, cap)
+                previous = r.value
+            }
+            card.setSource(when {
+                manual -> "手动估算"
+                !live -> "缓存估算"
+                age >= 60 || r.value != n -> "估算"
+                else -> "实时"
+            })
+            card.clock.text = if (r.left == 0L) "已回满" else
+                String.format(Locale.ROOT, "%02d:%02d:%02d 后回满", r.left / 3600, r.left / 60 % 60, r.left % 60)
+        }
+        clocks[card] = tick
+        tick()
+    }
     private val records = screen.getSharedPreferences("energy_records", 0)
     private fun editRecord(key: String, title: String, render: () -> Unit) {
         fun number(label: String) = EditText(screen).apply {
@@ -75,6 +99,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
     private fun remember(key: String,n: Int,max: Int,manual: Boolean, roleRegion: String? = null, recovery: Long? = null) {
         records.edit().putLong("$key.recovery",recovery ?: -1L).putString("$key.roleRegion", roleRegion).putInt(key,n).putInt("$key.max",max).putBoolean("$key.manual",manual)
             .putLong("$key.time",System.currentTimeMillis()).apply()
+        (screen.application as CheckinApp).refreshStatus()
     }
 
     private class Rejected(val code: Int, val detail: String = "") : Exception() {
@@ -207,7 +232,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
             refresh(root)
         }
         if (ticker?.isActive != true) ticker = screen.lifecycleScope.launch {
-            while (isActive) { clocks.forEach { it() }; delay(5000) }
+            while (isActive) { clocks.values.forEach { it() }; delay(1000) }
         }
         // 卡片比一屏略高时，滚动容器会跟着新加的控件滚走标题；切回体力页时回到顶部。
         root.postDelayed({ (root.parent as? ScrollView)?.scrollTo(0, 0) }, 400)
@@ -292,6 +317,11 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                         records.edit().putString(rosterKey,ids.toString()).apply()
                     }
                     if (roles.isNotEmpty()) groups.add(game to roles)
+                    if (ownerId.isNotBlank() && ownerId == store.uid) {
+                        val keys = if (game.key == "genshin" && roles.size > 1 && store.hasStoken()) setOf("account")
+                            else roles.map { it.getString("game_uid") }.toSet()
+                        records.edit().putStringSet("$ownerId/${game.key}/active", keys).apply()
+                    }
                 }
                 if (raw != store.cookies) return@launch
                 // 原神多角色：官方只按账号返回一份便笺，role_id 不生效；按用户确认，只显示这一份，不猜角色归属。
@@ -316,40 +346,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                     if (game.key == "genshin" && genshinAccountMode) {
                         val key = "$account/genshin/account"
                         lateinit var card: StaminaCard
-                        var estimate: (() -> Unit)? = null
-                        clocks.add { estimate?.invoke() }
-                        fun fallback() {
-                            estimate = null
-                            val n = records.getInt(key,-1)
-                            val max = records.getInt("$key.max",0)
-                            if (n in 0..max && max > 0) {
-                                card.show(n, max)
-                                card.setLive(false)
-                                val source = if (records.getBoolean("$key.manual",false)) "手动记录" else "上次读取"
-                                val saved = records.getLong("$key.time",0)
-                                val stamp = source + " · " + SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(Date(saved))
-                                card.clock.text = stamp
-                                val recovery = records.getLong("$key.recovery",-1L)
-                                if (saved > 0 && max == 200) {
-                                    estimate = {
-                                        val ms = System.currentTimeMillis() - saved
-                                        val left = ResinCache.remaining(n,max,recovery,if (ms < 0) -1L else ms/1000)
-                                        if (left < 0) {
-                                            card.show(n, max)
-                                            card.clock.text = "$stamp · 请核对时间"
-                                        } else {
-                                            val current = ResinCache.estimated(max,left)
-                                            card.showEstimate(current, max)
-                                            val eta = if (left == 0L) "预计已回满" else String.format(Locale.ROOT,"预计 %02d:%02d:%02d 后回满",left/3600,left/60%60,left%60)
-                                            card.clock.text = "$stamp · $n 点\n$eta，未计消耗"
-                                        }
-                                    }
-                                    estimate?.invoke()
-                                }
-                            } else {
-                                card.showEmpty(); card.clock.text = "暂无读数，可点记录开始估算"
-                            }
-                        }
+                        fun fallback() = bindClock(card, game.key, key, false)
                         card = StaminaCard(screen, game.key, game.label, title, screen.getColor(color), null,
                             { editRecord(key,title) { fallback() } })
                         fallback()
@@ -367,13 +364,8 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                                 val data = result.optJSONObject("data") ?: throw Rejected(-1)
                                 val e = Energy.parse("genshin", data)
                                 remember(key,e.current,e.limit,false,"account",e.seconds)
-                                estimate = null
                                 card.record.visibility = View.GONE
-                                card.setLive(true)
-                                val start = SystemClock.elapsedRealtime()
-                                card.show(e.current, e.limit)
-                                val update: () -> Unit = { card.clock.text = e.remaining((SystemClock.elapsedRealtime()-start)/1000) }
-                                update(); clocks.add(update); count++
+                                bindClock(card, game.key, key, true); count++
                             } catch (e: Rejected) {
                                 fallback(); failures += "原神账号便笺 (${e.code})：${e.message}"
                             } catch (e: CancellationException) { card.clock.text = "查询已暂停"; throw e }
@@ -396,42 +388,8 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                         }
                         val label = if (resin) "$serverName · UID $uid · ${role.optString("nickname")}" else "${role.optString("nickname")}  ·  UID $uid"
                         lateinit var card: StaminaCard
-                        var estimate: (() -> Unit)? = null
-                        if (resin) clocks.add { estimate?.invoke() }
-                        fun fallback() {
-                            estimate = null
-                            val n = records.getInt(key,-1)
-                            val max = records.getInt("$key.max",0)
-                            val trusted = game.key != "genshin" || ResinCache.visible(
-                                records.getBoolean("$key.manual",false), records.getString("$key.roleRegion",null), role.getString("region"))
-                            if (trusted && n in 0..max && max > 0) {
-                                card.show(n, max)
-                                card.setLive(false)
-                                val source = if (records.getBoolean("$key.manual",false)) "手动记录" else "上次读取"
-                                val saved = records.getLong("$key.time",0)
-                                val stamp = source + " · " + SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(Date(saved))
-                                card.clock.text = stamp
-                                if (resin && saved > 0 && max == 200) {
-                                    val recovery = records.getLong("$key.recovery",-1L)
-                                    estimate = {
-                                        val ms = System.currentTimeMillis() - saved
-                                        val left = ResinCache.remaining(n,max,recovery,if (ms < 0) -1L else ms/1000)
-                                        if (left < 0) {
-                                            card.show(n, max)
-                                            card.clock.text = "$stamp · 请核对时间"
-                                        } else {
-                                            val current = ResinCache.estimated(max,left)
-                                            card.showEstimate(current, max)
-                                            val eta = if (left == 0L) "预计已回满" else String.format(Locale.ROOT,"预计 %02d:%02d:%02d 后回满",left/3600,left/60%60,left%60)
-                                            card.clock.text = "$stamp · $n 点\n$eta，未计消耗"
-                                        }
-                                    }
-                                    estimate?.invoke()
-                                }
-                            } else {
-                                card.showEmpty(); card.clock.text = if (resin) "暂无读数，可点记录开始估算" else "暂无数据"
-                            }
-                        }
+                        fun fallback() = bindClock(card, game.key, key, false, !resin || ResinCache.visible(
+                            records.getBoolean("$key.manual",false), records.getString("$key.roleRegion",null), region))
                         card = StaminaCard(screen, game.key, game.label, title, screen.getColor(color), label,
                             { editRecord(key,title) { fallback() } })
                         if (roles.size > 1) card.setIndicator(i + 1, roles.size)
@@ -489,15 +447,9 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                                 }
                                 ensureActive()
                                 if (account != store.uid || raw != store.cookies) throw CancellationException()
-                                if (game.key != "genshin") remember(key,e.current,e.limit,false)
-                                else if (!viaWidget) remember(key,e.current,e.limit,false,role.getString("region"),e.seconds)
-                                estimate = null
+                                remember(key,e.current,e.limit,false,region,e.seconds)
                                 card.record.visibility = View.GONE
-                                card.setLive(true)
-                                val start = SystemClock.elapsedRealtime()
-                                card.show(e.current, e.limit)
-                                val update: () -> Unit = { card.clock.text = e.remaining((SystemClock.elapsedRealtime()-start)/1000) }
-                                update(); clocks.add(update); count++
+                                bindClock(card, game.key, key, true); count++
                             } catch (e: Rejected) {
                                 fallback()
                                 failures += "$roleLabel (尾号 ${uid.takeLast(4)}) ${e.code}：${e.message}"
@@ -520,6 +472,7 @@ internal class Stamina(private val screen: MainActivity, private val store: Cred
                 }
                 status.text = buildString {
                     append("${SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())} 查询  ·  同步 $count / ${jobs.size}")
+                    append("\n自然恢复按秒估算，消耗后请刷新")
                     if (failures.isNotEmpty()) append("\n失败：${failures.joinToString("、")}")
                 }
             } catch (e: CancellationException) { status.text = "查询已暂停，点刷新继续"; throw e }

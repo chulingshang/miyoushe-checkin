@@ -180,8 +180,9 @@ internal class StaminaCard(
     }
 
     /** 徽章：实时读到为「实时」，否则为「缓存」。 */
-    fun setLive(live: Boolean) {
-        badge.text = if (live) "实时" else "缓存"
+    fun setSource(source: String) {
+        if (badge.text == source) return
+        badge.text = source
         badge.visibility = View.VISIBLE
     }
 

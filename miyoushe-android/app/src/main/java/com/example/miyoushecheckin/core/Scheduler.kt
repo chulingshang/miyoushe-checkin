@@ -21,10 +21,10 @@ import java.util.concurrent.TimeUnit
  */
 object Scheduler {
 
-    private const val WORK_NAME = "miyoushe_checkin_once"
+    internal const val WORK_NAME = "miyoushe_checkin_once"
 
     /** 排下一次签到。 */
-    fun schedule(context: Context, time: String) {
+    fun schedule(context: Context, time: String, replace: Boolean = true) {
         val target = nextRunAt(time)
         val delayMs = maxOf(0L, target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             - System.currentTimeMillis())
@@ -37,7 +37,8 @@ object Scheduler {
         // REPLACE：重复调用不会堆积多个任务
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            // 点通知回到首页时不打断正在执行或延迟中的任务。
+            if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request,
         )
     }

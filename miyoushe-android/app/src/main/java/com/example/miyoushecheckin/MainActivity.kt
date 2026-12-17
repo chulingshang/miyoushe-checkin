@@ -63,8 +63,27 @@ class MainActivity : AppCompatActivity() {
         if (binding.pageEnergy.visibility == View.VISIBLE) board.show(binding.energyList)
         // 每次回到前台校准排程：已登录且开着开关就必须有任务在排队
         if (store.autoCheckin && store.isLoggedIn()) {
-            Scheduler.schedule(this, store.signTime)
+            Scheduler.schedule(this, store.signTime, replace = false)
+            requestStatusPermission()
         }
+        (application as CheckinApp).refreshStatus()
+    }
+
+    private val notificationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { allowed ->
+        if (allowed) (application as CheckinApp).refreshStatus()
+        else Toast.makeText(this, "自动签到不受影响，允许通知后可查看运行状态", Toast.LENGTH_LONG).show()
+    }
+
+    private fun requestStatusPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || !store.isLoggedIn()) return
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("status_notification", MODE_PRIVATE)
+        if (prefs.getBoolean("requested", false)) return
+        prefs.edit().putBoolean("requested", true).apply()
+        notificationPermission.launch(permission)
     }
 
     private fun setupTabs() {
@@ -121,6 +140,7 @@ class MainActivity : AppCompatActivity() {
         binding.accActive.setOnClickListener {
             startActivity(Intent(this, LoginActivity::class.java))
         }
+        binding.btnNotice.setOnClickListener { startActivity(Intent(this, NoticeSettings::class.java)) }
         binding.btnRefresh.setOnClickListener { doCheckin() }
         binding.btnManualCheckin.setOnClickListener { doCheckin() }
 binding.btnEditTime.setOnClickListener { pickTime() }
@@ -268,6 +288,7 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
         val next = !store.autoCheckin
         store.autoCheckin = next
         if (next) {
+            requestStatusPermission()
             Scheduler.schedule(this, store.signTime)
             Toast.makeText(this, "已开启，每天 ${store.signTime} 自动签到", Toast.LENGTH_SHORT).show()
         } else {
@@ -284,6 +305,7 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
             val t = String.format("%02d:%02d", h, m)
             store.signTime = t
             store.autoCheckin = true
+            requestStatusPermission()
             Scheduler.schedule(this, t)
             updateTimeCard()
             Toast.makeText(this, "已设置每天 $t 自动签到", Toast.LENGTH_SHORT).show()
@@ -300,8 +322,13 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
         lifecycleScope.launch {
             binding.btnRefresh.isEnabled = false
             binding.btnManualCheckin.isEnabled = false
+            val owner = store.uid
             val result = withContext(Dispatchers.IO) {
                 runCatching { CheckinRunner(api, store).run() }
+            }
+            if (owner == store.uid) {
+                saveResult(owner, result.getOrNull())
+                (application as CheckinApp).refreshStatus()
             }
             binding.btnRefresh.isEnabled = true
             binding.btnManualCheckin.isEnabled = true

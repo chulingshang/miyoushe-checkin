@@ -11,8 +11,8 @@ android {
         applicationId "com.example.miyoushecheckin"
         minSdk 24
         targetSdk 34
-        versionCode 47
-        versionName "1.2.25"
+        versionCode 49
+        versionName "1.2.27"
     }
 
     buildTypes {
