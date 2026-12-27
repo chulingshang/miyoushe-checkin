@@ -22,14 +22,24 @@ class CheckinRunner(
         val message: String,
         val resigned: Boolean = false,
         val reward: String = "",
+        val rewardSource: String = RewardLogic.SOURCE_UNKNOWN,
     )
 
-    data class Summary(val ok: Boolean, val results: List<RoleResult>, val error: String? = null)
+    data class Summary(
+        val ok: Boolean,
+        val results: List<RoleResult>,
+        val error: String? = null,
+        val awardsByLabel: Map<String, List<MysApi.Award>> = emptyMap(),
+    )
+
+    private fun positiveInt(obj: org.json.JSONObject?, name: String): Int? =
+        obj?.optInt(name, 0)?.takeIf { it > 0 }
 
     fun run(): Summary {
         if (!store.isLoggedIn()) return Summary(false, emptyList(), "尚未登录，请先扫码登录")
 
         val results = ArrayList<RoleResult>()
+        val awardsByLabel = mutableMapOf<String, List<MysApi.Award>>()
         val deviceId = store.deviceId
 
         for (game in MysApi.GAMES) {
@@ -46,66 +56,69 @@ class CheckinRunner(
                 continue
             }
 
-            // 该游戏的当月奖励表（首次用到时查一次）
-            var awards: List<MysApi.Award>? = null
-            fun rewardAt(day: Int): String {
-                if (awards == null) awards = api.listAwards(deviceId, game)
-                val list = awards ?: emptyList()
-if (list.isEmpty()) {
-                    return "${defaultReward(game.key)}（奖励表未取到：${api.lastAwardsError}）"
-                }
-                // total_sign_day 是「累计」天数，会远超 30；必须按列表长度取模，
-                // 否则 coerce 之后永远停在同一项，导致每天的奖励看起来一模一样。
-                // total_sign_day 是「当月」已签天数（1-based），对应 awards[day - 1]
-                val idx = (day - 1).coerceIn(0, list.size - 1)
-                val a = list[idx]
-                return "${a.name} ×${a.cnt}"
-            }
-
-            /** 从签到接口的 data.awards 里取本次实际领取的奖励。 */
-            fun rewardFromResponse(data: org.json.JSONObject?): String? {
-                val arr = data?.optJSONArray("awards") ?: return null
-                // 只有恰好 1 项才当作「本次领取的奖励」；多项很可能是整月奖励表
-                if (arr.length() != 1) return null
-                val a = arr.optJSONObject(0) ?: return null
-                val name = a.optString("name")
-                if (name.isBlank()) return null
-                return "$name ×${a.optInt("cnt", 1)}"
-            }
+            // 该游戏的当月奖励表；保留原始顺序，查不到/越界时不猜。
+            val awards = api.listAwards(deviceId, game)
+            awardsByLabel[game.label] = awards
+            fun rewardAt(day: Int?): String? = RewardLogic.fromTable(awards, day)
 
             for (role in roles) {
                 try {
                     val info = api.signInfo(deviceId, game, role)
                     val infoData = info.optJSONObject("data")
+                    val infoCode = info.optInt("retcode", -1)
+                    if (infoCode != 0) {
+                        results.add(RoleResult(game.key, game.label, role.nickname, role.uid,
+                            false, false, 0, "查询签到状态失败（retcode $infoCode）"))
+                        continue
+                    }
                     val isSign = infoData?.optBoolean("is_sign") ?: false
-                    val total = infoData?.optInt("total_sign_day") ?: 0
+                    val total = positiveInt(infoData, "total_sign_day") ?: 0
 
                     if (isSign) {
-                        // 已经签过：signed=true，奖励取当天对应的那一份
+                        // 已经签过：没有本次响应时只能查表推算，不能覆盖已确认的真实奖励。
+                        val reward = rewardAt(total)
                         results.add(RoleResult(
                             game.key, game.label, role.nickname, role.uid,
                             signed = true, alreadySigned = true, totalSignDay = total,
-                            message = "今天已签到", reward = rewardAt(total),
+                            message = "今天已签到", reward = reward ?: RewardLogic.PENDING,
+                            rewardSource = if (reward != null) RewardLogic.SOURCE_TABLE else RewardLogic.SOURCE_UNKNOWN,
                         ))
                         continue
                     }
 
                     val sign = api.doSign(deviceId, game, role)
-                    val retcode = sign.optInt("retcode")
+                    val retcode = sign.optInt("retcode", -1)
                     val data = sign.optJSONObject("data")
+                    val success = data?.optInt("success", -1)
+                    val risk = data?.optBoolean("is_risk", false) == true
 
                     when {
-                        retcode == 0 && (data?.optInt("success") ?: -1) == 0 -> {
-                            val newTotal = data?.optInt("total_sign_day") ?: total
-                            // 优先用接口返回的真实奖励，取不到再按天数推算
-                            val reward = rewardFromResponse(data) ?: rewardAt(newTotal)
+                        retcode == 0 && !risk && success == 0 -> {
+                            val confirmed = positiveInt(data, "total_sign_day")
+                                ?: total.takeIf { it > 0 }
+                                ?: runCatching {
+                                    val again = api.signInfo(deviceId, game, role)
+                                    val againData = again.optJSONObject("data")
+                                    if (again.optInt("retcode", -1) == 0 && againData?.optBoolean("is_sign") == true)
+                                        positiveInt(againData, "total_sign_day") else null
+                                }.getOrNull()
+                            val newTotal = confirmed ?: total
+                            val direct = RewardLogic.fromResponse(data)
+                            val table = if (direct == null) rewardAt(confirmed) else null
+                            val reward = direct ?: table ?: RewardLogic.PENDING
                             results.add(RoleResult(
                                 game.key, game.label, role.nickname, role.uid,
                                 signed = true, alreadySigned = false, totalSignDay = newTotal,
-                                message = "签到成功（第 ${java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)} 天）", reward = reward,
+                                message = "签到成功（第 ${java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)} 天）",
+                                reward = reward,
+                                rewardSource = when {
+                                    direct != null -> RewardLogic.SOURCE_RESPONSE
+                                    table != null -> RewardLogic.SOURCE_TABLE
+                                    else -> RewardLogic.SOURCE_UNKNOWN
+                                },
                             ))
                         }
-                        retcode == 0 && (data?.optBoolean("is_risk") ?: false) -> {
+                        retcode == 0 && risk -> {
                             results.add(RoleResult(
                                 game.key, game.label, role.nickname, role.uid,
                                 signed = false, alreadySigned = false, totalSignDay = total,
@@ -129,7 +142,7 @@ if (list.isEmpty()) {
                 }
             }
         }
-        return Summary(true, results)
+        return Summary(true, results, awardsByLabel = awardsByLabel)
     }
 
     /**
@@ -139,6 +152,7 @@ if (list.isEmpty()) {
         if (!store.isLoggedIn()) return Summary(false, emptyList(), "尚未登录，请先登录")
 
         val results = ArrayList<RoleResult>()
+        val awardsByLabel = mutableMapOf<String, List<MysApi.Award>>()
         val deviceId = store.deviceId
 
         for (game in MysApi.GAMES) {
@@ -155,49 +169,37 @@ if (list.isEmpty()) {
                 continue
             }
 
-            var awards: List<MysApi.Award>? = null
-            fun rewardAt(day: Int): String {
-                if (awards == null) awards = api.listAwards(deviceId, game)
-                val list = awards ?: emptyList()
-if (list.isEmpty()) {
-                    return "${defaultReward(game.key)}（奖励表未取到：${api.lastAwardsError}）"
-                }
-                // total_sign_day 是「当月」已签天数（1-based），对应 awards[day - 1]
-                val idx = (day - 1).coerceIn(0, list.size - 1)
-                val a = list[idx]
-                return "${a.name} ×${a.cnt}"
-            }
-
-            fun rewardFromResponse(data: org.json.JSONObject?): String? {
-                val arr = data?.optJSONArray("awards") ?: return null
-                // 只有恰好 1 项才当作「本次领取的奖励」；多项很可能是整月奖励表
-                if (arr.length() != 1) return null
-                val a = arr.optJSONObject(0) ?: return null
-                val name = a.optString("name")
-                if (name.isBlank()) return null
-                return "$name ×${a.optInt("cnt", 1)}"
-            }
+            val awards = api.listAwards(deviceId, game)
+            awardsByLabel[game.label] = awards
+            fun rewardAt(day: Int?): String? = RewardLogic.fromTable(awards, day)
 
             for (role in roles) {
                 try {
                     val info = api.signInfo(deviceId, game, role)
                     val infoData = info.optJSONObject("data")
                     val wasSigned = infoData?.optBoolean("is_sign") ?: false
-                    val total = infoData?.optInt("total_sign_day") ?: 0
+                    val total = positiveInt(infoData, "total_sign_day") ?: 0
 
                     val sign = api.doSign(deviceId, game, role)
-                    val retcode = sign.optInt("retcode")
+                    val retcode = sign.optInt("retcode", -1)
                     val data = sign.optJSONObject("data")
 
                     when {
-                        retcode == 0 && (data?.optInt("success") ?: -1) == 0 -> {
-                            val newTotal = data?.optInt("total_sign_day") ?: total
-                            val reward = rewardFromResponse(data) ?: rewardAt(newTotal)
+                        retcode == 0 && (data?.optInt("success", -1)) == 0 -> {
+                            val newTotal = positiveInt(data, "total_sign_day") ?: total
+                            val direct = RewardLogic.fromResponse(data)
+                            val table = if (direct == null) rewardAt(newTotal) else null
                             results.add(RoleResult(
                                 game.key, game.label, role.nickname, role.uid,
                                 signed = true, alreadySigned = wasSigned, totalSignDay = newTotal,
                                 message = if (wasSigned) "已重新签到" else "签到成功",
-                                resigned = true, reward = reward,
+                                resigned = true,
+                                reward = direct ?: table ?: RewardLogic.PENDING,
+                                rewardSource = when {
+                                    direct != null -> RewardLogic.SOURCE_RESPONSE
+                                    table != null -> RewardLogic.SOURCE_TABLE
+                                    else -> RewardLogic.SOURCE_UNKNOWN
+                                },
                             ))
                         }
                         else -> {
@@ -215,19 +217,10 @@ if (list.isEmpty()) {
                 }
             }
         }
-        return Summary(true, results)
+        return Summary(true, results, awardsByLabel = awardsByLabel)
     }
 
     companion object {
-        /** 各游戏签到的兜底奖励名（查不到奖励表时用）。 */
-        fun defaultReward(gameKey: String): String = when (gameKey) {
-            "genshin" -> "原石 ×60"
-            "star_rail" -> "星琼 ×20"
-            "zzz" -> "菲林 ×20"
-            "honkai3" -> "水晶 ×30"
-            else -> "已领取"
-        }
-
         fun toText(s: Summary): String {
             if (!s.ok) return s.error ?: "签到失败"
             val sb = StringBuilder()

@@ -22,9 +22,10 @@ object Changelog {
     data class Entry(val title: String, val desc: String, val highlight: Boolean = false)
 
     /** 公告版本号：改了才重新弹，与 build.gradle 的 versionName 保持一致。 */
-    const val VERSION = "1.2.27"
+    const val VERSION = "1.2.28"
 
     val entries = listOf(
+        Entry("修复签到奖励记错", "奖励只认签到接口明确返回的物品；查不到时显示「奖励待确认」，不再填原石、星琼、菲林等默认值。已确认的真实奖励不会被后续检查覆盖，本月遗留的错误记录会自动按奖励表修正。", true),
         Entry("自定义常驻通知", "在首页右上角打开通知设置，自由组合签到计划、最近签到结果和三款游戏的体力。", true),
         Entry("体力随时间恢复", "体力页每秒更新倒计时，数值和进度随自然恢复变化。通知按上次读数估算，游戏内消耗后请刷新校准。", true),
         Entry("自动签到常驻通知", "开启自动签到并允许通知后，通知栏会显示下次计划时间或正在签到。点按可返回应用，关闭自动签到后通知消失。", true),

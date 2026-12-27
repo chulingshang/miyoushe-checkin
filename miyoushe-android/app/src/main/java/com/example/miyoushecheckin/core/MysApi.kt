@@ -172,7 +172,7 @@ class MysApi(private val client: MysClient) {
                 deviceId, MysClient.REFERER_ACT, sg,
             )
         } catch (e: Exception) {
-            lastAwardsError = "请求异常 ${e.message}｜原始响应: ${client.lastRaw.take(100)}"
+            lastAwardsError = "请求异常 ${e.javaClass.simpleName}"
             return emptyList()
         }
         val code = data.optInt("retcode", -1)
@@ -189,8 +189,8 @@ class MysApi(private val client: MysClient) {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val name = o.optString("name")
-            if (name.isBlank()) continue
-            list.add(Award(name, o.optInt("cnt", 1)))
+            // 保留原始槽位，避免坏项被跳过后把后面的奖励整体前移。
+            list.add(Award(name, o.optInt("cnt", -1)))
         }
         if (list.isEmpty()) lastAwardsError = "awards 解析为空"
         return list

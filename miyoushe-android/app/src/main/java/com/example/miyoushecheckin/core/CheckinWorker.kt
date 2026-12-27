@@ -34,6 +34,7 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // 写入签到日志，供日志页展示
                 if (summary.ok) {
                     val logStore = LogStore(ctx)
+                    logStore.repairCurrentMonth(summary.awardsByLabel)
                     val now = LogStore.nowTime()
                     val today = LogStore.today()
                     for (r in summary.results) {
@@ -43,9 +44,10 @@ class CheckinWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                                     date = today,
                                     game = r.label,
                                     role = r.role.ifBlank { "未绑定" },
-                                    reward = r.reward.ifBlank { "已领取" },
+                                    reward = r.reward.ifBlank { RewardLogic.PENDING },
                                     time = now,
                                     totalDay = r.totalSignDay,
+                                    source = r.rewardSource,
                                 )
                             )
                         }

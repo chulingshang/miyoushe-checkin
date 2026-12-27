@@ -23,6 +23,7 @@ class LogStore(context: Context) {
         val reward: String,   // 奖励，如「原石 ×60」
         val time: String,     // HH:mm
         val totalDay: Int,
+        val source: String = RewardLogic.SOURCE_UNKNOWN, // response / table / unknown
     )
 
     /** 读取全部记录（新→旧）。 */
@@ -40,6 +41,7 @@ class LogStore(context: Context) {
                     reward = o.optString("reward"),
                     time = o.optString("time"),
                     totalDay = o.optInt("totalDay"),
+                    source = o.optString("source", RewardLogic.SOURCE_UNKNOWN),
                 )
             )
         }
@@ -49,9 +51,33 @@ class LogStore(context: Context) {
     /** 追加一条记录（同一天同一游戏同一角色只保留一条）。 */
     fun add(entry: Entry) {
         val list = all().toMutableList()
-        list.removeAll { it.date == entry.date && it.game == entry.game && it.role == entry.role }
+        val index = list.indexOfFirst {
+            it.date == entry.date && it.game == entry.game && it.role == entry.role
+        }
+        if (index >= 0) {
+            if (!RewardLogic.shouldReplace(list[index].source, entry.source)) return
+            list.removeAt(index)
+        }
         list.add(0, entry)
         save(list.take(500))
+    }
+
+    /** 旧版把默认奖励写进了日志。当前月能用奖励表重新映射的旧记录就修正一次。 */
+    fun repairCurrentMonth(awardsByLabel: Map<String, List<MysApi.Award>>) {
+        if (awardsByLabel.isEmpty()) return
+        val prefix = today().substring(0, 7)
+        val list = all().toMutableList()
+        var changed = false
+        for (i in list.indices) {
+            val e = list[i]
+            if (!e.date.startsWith(prefix) || e.source != RewardLogic.SOURCE_UNKNOWN) continue
+            val text = RewardLogic.fromTable(awardsByLabel[e.game], e.totalDay) ?: continue
+            if (e.reward != text || e.source != RewardLogic.SOURCE_TABLE) {
+                list[i] = e.copy(reward = text, source = RewardLogic.SOURCE_TABLE)
+                changed = true
+            }
+        }
+        if (changed) save(list.take(500))
     }
 
     private fun save(list: List<Entry>) {
@@ -65,6 +91,7 @@ class LogStore(context: Context) {
                     .put("reward", e.reward)
                     .put("time", e.time)
                     .put("totalDay", e.totalDay)
+                    .put("source", e.source)
             )
         }
         prefs.edit().putString("entries", arr.toString()).apply()

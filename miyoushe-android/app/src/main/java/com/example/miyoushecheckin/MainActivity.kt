@@ -19,6 +19,7 @@ import com.example.miyoushecheckin.core.CredStore
 import com.example.miyoushecheckin.core.LogStore
 import com.example.miyoushecheckin.core.MysApi
 import com.example.miyoushecheckin.core.MysClient
+import com.example.miyoushecheckin.core.RewardLogic
 import com.example.miyoushecheckin.core.Scheduler
 import com.example.miyoushecheckin.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -338,7 +339,8 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
                     showResultDialog(summary)
                     return@onSuccess
                 }
-                // 写入日志（已签到的也记录，带上当天真实奖励）
+                // 写入日志：真实响应奖励优先，查表推算不覆盖已确认的奖励
+                logStore.repairCurrentMonth(summary.awardsByLabel)
                 val now = LogStore.nowTime()
                 val today = LogStore.today()
                 for (r in summary.results) {
@@ -348,9 +350,10 @@ binding.tvAutoState.setOnClickListener { toggleAuto() }
                                 date = today,
                                 game = r.label,
                                 role = r.role.ifBlank { "未绑定" },
-                                reward = r.reward.ifBlank { "已领取" },
+                                reward = r.reward.ifBlank { RewardLogic.PENDING },
                                 time = now,
                                 totalDay = r.totalSignDay,
+                                source = r.rewardSource,
                             )
                         )
                     }
